@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/subscription.dart';
+import 'backend_api.dart';
 import 'currency_service.dart';
 
 class SubscriptionService extends ChangeNotifier {
@@ -8,7 +9,127 @@ class SubscriptionService extends ChangeNotifier {
 
   SubscriptionService._();
 
-  final List<SubscriptionModel> _subscriptions = [
+  final List<SubscriptionModel> _subscriptions = _demoData();
+
+  /// true: giriş yapılmış, değişiklikler SQL Server'a da yazılıyor.
+  /// false: misafir modu, örnek verilerle yalnızca bu oturumda çalışır.
+  bool _remote = false;
+  bool get isSyncedWithServer => _remote;
+
+  /// Giriş yapan kullanıcının aboneliklerini sunucudan (SQL Server) yükler.
+  Future<void> loadForCurrentUser() async {
+    if (!BackendApi.instance.isLoggedIn) {
+      _remote = false;
+      return;
+    }
+    final list = await BackendApi.instance.fetchSubscriptions();
+    _subscriptions
+      ..clear()
+      ..addAll(list.map(SubscriptionModel.fromMap));
+    _remote = true;
+    _rollForwardPastDates();
+    notifyListeners();
+  }
+
+  /// Abonelikler otomatik yenilenir: ödeme tarihi geçmiş aktif aboneliklerin
+  /// sonraki ödeme tarihini, dönemine göre bugüne ya da sonrasına taşır.
+  /// (Aksi halde geçmiş tarih ana sayfada sürekli "Bugün" görünür ve
+  /// ödeme hatırlatma bildirimi kurulamaz.)
+  void _rollForwardPastDates() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (var i = 0; i < _subscriptions.length; i++) {
+      final s = _subscriptions[i];
+      if (!s.isActive) continue;
+      var next = s.nextBillingDate;
+      var guard = 0;
+      var steps = 0;
+      while (next.isBefore(today) && guard++ < 1000) {
+        steps++;
+        next = advanceFrom(s.nextBillingDate, s.billingCycle, steps);
+      }
+      if (next != s.nextBillingDate) {
+        final updated = s.copyWith(nextBillingDate: next);
+        _subscriptions[i] = updated;
+        _sync(() => BackendApi.instance.saveSubscription(updated.toMap()));
+      }
+    }
+  }
+
+  /// [start] tarihinden [steps] dönem sonrası. Ay eklerken ayın son gününü
+  /// aşmaz ve hep başlangıç gününe göre hesaplar: 31 Ocak → 28 Şubat → 31 Mart
+  /// (31 Ocak + 1 ay = 3 Mart ya da 28'de takılıp kalma hatası olmaz).
+  static DateTime advanceFrom(DateTime start, String cycle, int steps) {
+    final c = cycle.toLowerCase();
+    if (c.contains('hafta') || c.contains('week')) {
+      return start.add(Duration(days: 7 * steps));
+    }
+    if (c.contains('gün') || c.contains('day')) {
+      return start.add(Duration(days: steps));
+    }
+    final months = (c.contains('yıl') || c.contains('year') ? 12 : 1) * steps;
+    final first = DateTime(start.year, start.month + months, 1);
+    final lastDay = DateTime(first.year, first.month + 1, 0).day;
+    return DateTime(
+      first.year,
+      first.month,
+      start.day > lastDay ? lastDay : start.day,
+      start.hour,
+      start.minute,
+    );
+  }
+
+  List<SubscriptionModel> get subscriptions =>
+      List.unmodifiable(_subscriptions);
+
+  double monthlyTotalInCurrency(String currency) {
+    final normalizedCurrency = CurrencyService.normalizeCurrency(currency);
+    return _subscriptions.where((item) => item.isActive).fold<double>(0, (
+      sum,
+      item,
+    ) {
+      final sourceCurrency = CurrencyService.normalizeCurrency(item.currency);
+      final converted = CurrencyService.convertAmount(
+        monthlyEquivalent(item),
+        from: sourceCurrency,
+        to: normalizedCurrency,
+        rates: CurrencyService.instance.rates,
+      );
+      return sum + (converted ?? 0);
+    });
+  }
+
+  bool hasMissingRatesFor(String currency) => _subscriptions
+      .where((item) => item.isActive)
+      .any(
+        (item) =>
+            CurrencyService.convertAmount(
+              item.amount,
+              from: item.currency,
+              to: currency,
+              rates: CurrencyService.instance.rates,
+            ) ==
+            null,
+      );
+
+  /// Çıkış yapınca misafir moduna (örnek verilere) döner.
+  void resetToDemo() {
+    _remote = false;
+    _subscriptions
+      ..clear()
+      ..addAll(_demoData());
+    notifyListeners();
+  }
+
+  /// Giriş yapılmışsa değişikliği sunucuya da yazar; hata uygulamayı durdurmaz.
+  void _sync(Future<void> Function() action) {
+    if (!_remote) return;
+    action().catchError((Object e) {
+      debugPrint('Abonelik senkronizasyon hatası: $e');
+    });
+  }
+
+  static List<SubscriptionModel> _demoData() => [
     SubscriptionModel(
       id: 'netflix',
       name: 'Netflix',
@@ -70,39 +191,6 @@ class SubscriptionService extends ChangeNotifier {
       accentColor: const Color(0xFF22D3EE),
     ),
   ];
-
-  List<SubscriptionModel> get subscriptions =>
-      List.unmodifiable(_subscriptions);
-
-  double monthlyTotalInCurrency(String currency) {
-    final normalizedCurrency = CurrencyService.normalizeCurrency(currency);
-    return _subscriptions.where((item) => item.isActive).fold<double>(0, (
-      sum,
-      item,
-    ) {
-      final sourceCurrency = CurrencyService.normalizeCurrency(item.currency);
-      final converted = CurrencyService.convertAmount(
-        monthlyEquivalent(item),
-        from: sourceCurrency,
-        to: normalizedCurrency,
-        rates: CurrencyService.instance.rates,
-      );
-      return sum + (converted ?? 0);
-    });
-  }
-
-  bool hasMissingRatesFor(String currency) => _subscriptions
-      .where((item) => item.isActive)
-      .any(
-        (item) =>
-            CurrencyService.convertAmount(
-              item.amount,
-              from: item.currency,
-              to: currency,
-              rates: CurrencyService.instance.rates,
-            ) ==
-            null,
-      );
 
   double monthlyEquivalent(SubscriptionModel item) {
     final cycle = item.billingCycle.toLowerCase();
@@ -220,6 +308,7 @@ class SubscriptionService extends ChangeNotifier {
   void addSubscription(SubscriptionModel item) {
     _subscriptions.insert(0, item);
     notifyListeners();
+    _sync(() => BackendApi.instance.saveSubscription(item.toMap()));
   }
 
   void updateSubscription(SubscriptionModel item) {
@@ -238,7 +327,9 @@ class SubscriptionService extends ChangeNotifier {
           ),
         );
       }
-      _subscriptions[index] = item.copyWith(priceChanges: changes);
+      final updated = item.copyWith(priceChanges: changes);
+      _subscriptions[index] = updated;
+      _sync(() => BackendApi.instance.saveSubscription(updated.toMap()));
     }
     notifyListeners();
   }
@@ -246,5 +337,6 @@ class SubscriptionService extends ChangeNotifier {
   void removeSubscription(String id) {
     _subscriptions.removeWhere((item) => item.id == id);
     notifyListeners();
+    _sync(() => BackendApi.instance.deleteSubscription(id));
   }
 }

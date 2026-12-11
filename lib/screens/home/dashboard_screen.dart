@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../models/user_profile.dart';
@@ -6,13 +6,18 @@ import '../../services/app_preferences.dart';
 import '../../services/currency_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/subscription_service.dart';
+import '../../services/usage_survey_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
+import 'assistant_screen.dart';
 import 'notifications_screen.dart';
 import 'ocr_screen.dart';
 import 'subscription_detail_screen.dart';
+import 'usage_survey_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
@@ -30,12 +35,15 @@ class DashboardScreen extends StatelessWidget {
     final service = SubscriptionService.instance;
     final prefs = AppPreferences.instance;
     final notifications = NotificationService.instance;
+    final survey = UsageSurveyService.instance;
+    survey.load();
     return AnimatedBuilder(
       animation: Listenable.merge([
         service,
         prefs,
         notifications,
         CurrencyService.instance,
+        survey,
       ]),
       builder: (context, _) {
         final currency = prefs.currency;
@@ -102,7 +110,7 @@ class DashboardScreen extends StatelessWidget {
         return AppBackground(
           child: SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -132,20 +140,40 @@ class DashboardScreen extends StatelessWidget {
                         ),
                       ),
                       IconButton.filledTonal(
+                        tooltip: tr('Asistan'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.surfaceAlt,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AssistantScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.smart_toy_outlined, color: Colors.white),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton.filledTonal(
+                        tooltip: tr('Bildirimler'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.surfaceAlt,
+                          foregroundColor: Colors.white,
+                        ),
                         onPressed: () => Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (_) => const NotificationsScreen(),
                           ),
                         ),
-                        icon: const Icon(Icons.notifications_none_rounded),
+                        icon: const Icon(Icons.notifications_none_rounded, color: Colors.white),
                       ),
                     ],
                   ),
                   if (CurrencyService.instance.rateDate != null) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'Referans kur • ${_date(CurrencyService.instance.rateDate!)}${CurrencyService.instance.isStale ? ' • çevrimdışı önbellek' : ''}',
+                      'Referans kur${CurrencyService.instance.sourceLabel.isEmpty ? '' : ' (${CurrencyService.instance.sourceLabel})'} • ${_date(CurrencyService.instance.rateDate!)}${CurrencyService.instance.isStale ? ' • çevrimdışı önbellek' : ''}',
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 11,
@@ -161,6 +189,18 @@ class DashboardScreen extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 18),
+                  if (survey.pendingThisMonth.isNotEmpty) ...[
+                    _SurveyPrompt(
+                      count: survey.pendingThisMonth.length,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const UsageSurveyScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   for (final key in order) ...[
                     blocks[key]!,
                     const SizedBox(height: 14),
@@ -193,6 +233,26 @@ class DashboardScreen extends StatelessWidget {
                         Icon(Icons.document_scanner_rounded, size: 18),
                         SizedBox(width: 8),
                         Text('Belge Tara / OCR'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppSecondaryButton(
+                    height: 48,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => UsageSurveyScreen(
+                          showResultsFirst: survey.pendingThisMonth.isEmpty,
+                        ),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.savings_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('Kullanım anketi ve tasarruf önerileri'),
                       ],
                     ),
                   ),
@@ -321,9 +381,26 @@ class _Upcoming extends StatelessWidget {
               onTap: () => onTap(item),
               leading: ServiceBrandIcon(serviceName: item.name, size: 42),
               title: Text(item.name),
-              subtitle: Text(
-                '${days <= 0 ? 'Bugün' : '$days gün kaldı'} · ${item.currency} ${item.amount.toStringAsFixed(2)}',
-                style: const TextStyle(color: AppColors.muted),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${days <= 0 ? 'Bugün' : '$days gün kaldı'} · ${item.currency} ${item.amount.toStringAsFixed(2)}',
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
+                  if (_recentChange(item) case final c?)
+                    Text(
+                      '${c.newAmount > c.oldAmount ? '↑' : '↓'} %${((c.newAmount - c.oldAmount).abs() / c.oldAmount * 100).toStringAsFixed(0)} ${c.newAmount > c.oldAmount ? 'zam' : 'indirim'} · ${c.oldAmount.toStringAsFixed(2)} → ${c.newAmount.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: c.newAmount > c.oldAmount
+                            ? const Color(0xFFFB923C)
+                            : const Color(0xFF4ADE80),
+                      ),
+                    ),
+                ],
               ),
               trailing: Text(
                 '${item.amount.toStringAsFixed(2)} ${item.currency}',
@@ -489,4 +566,52 @@ class _Recent extends StatelessWidget {
         ),
     ],
   );
+}
+
+
+/// Bu ayın kullanım anketi doldurulmadıysa ana ekranda görünen hatırlatma.
+class _SurveyPrompt extends StatelessWidget {
+  const _SurveyPrompt({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(22),
+    onTap: onTap,
+    child: AppCard(
+      child: Row(
+        children: [
+          Icon(Icons.fact_check_outlined, color: AppColors.primaryLight, size: 30),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Aylık kullanım anketi',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$count abonelik için bu ay ne kadar kullandığını söyle, '
+                  'gereksiz olanları birlikte bulalım. 1 dakika sürer.',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Son 90 gün içindeki fiyat değişikliği (ana sayfada zam etiketi için).
+SubscriptionPriceChange? _recentChange(SubscriptionModel item) {
+  if (item.priceChanges.isEmpty) return null;
+  final c = item.priceChanges.last;
+  if (c.oldAmount <= 0 || (c.newAmount - c.oldAmount).abs() < 0.01) return null;
+  return DateTime.now().difference(c.changedAt).inDays <= 90 ? c : null;
 }

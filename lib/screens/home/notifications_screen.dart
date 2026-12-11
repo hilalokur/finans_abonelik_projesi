@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/app_notification.dart';
 import '../../models/subscription.dart';
@@ -8,7 +8,11 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
+import '../../services/push_notification_service.dart';
 import 'subscription_detail_screen.dart';
+import 'usage_survey_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -20,6 +24,26 @@ class NotificationsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Bildirimler'),
         actions: [
+          IconButton(
+            tooltip: tr('Telefona test bildirimi gönder'),
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final sent = await PushNotificationService.instance.showNow(
+                tr('Yarın ödeme var: Netflix'),
+                tr('Netflix aboneliğin için yarın 149.99 TL ödenecek.'),
+              );
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    sent
+                        ? 'Test bildirimi gönderildi. Telefonun bildirim alanına bak.'
+                        : 'Telefon bildirimleri yalnızca Android ve iOS uygulamasında çalışır.',
+                  ),
+                ),
+              );
+            },
+          ),
           TextButton(
             onPressed: notifications.markAllRead,
             child: const Text('Tümünü oku'),
@@ -60,7 +84,14 @@ class NotificationsScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(22),
                       onTap: () {
                         notifications.markRead(item);
-                        if (model != null) {
+                        if (item.type == AppNotificationType.usageSurvey) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const UsageSurveyScreen(),
+                            ),
+                          );
+                        } else if (model != null) {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -151,6 +182,7 @@ class NotificationsScreen extends StatelessWidget {
       AppNotificationType.trial => Icons.hourglass_bottom_rounded,
       AppNotificationType.priceChange => Icons.price_change_rounded,
       AppNotificationType.budget => Icons.account_balance_wallet_outlined,
+      AppNotificationType.usageSurvey => Icons.fact_check_outlined,
     };
     return Container(
       width: 44,

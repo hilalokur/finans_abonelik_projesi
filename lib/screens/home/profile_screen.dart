@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
@@ -8,6 +8,7 @@ import '../../widgets/app_components.dart';
 import '../auth/login_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
+import '../../l10n/text.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, required this.user});

@@ -1,13 +1,17 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../services/notification_service.dart';
 import '../../services/category_service.dart';
+import '../../services/receipt_scanner.dart';
 import '../../services/subscription_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/subscription_service_picker.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class AddSubscriptionScreen extends StatefulWidget {
   const AddSubscriptionScreen({
@@ -50,6 +54,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     'Diğer',
   ];
   String _categoryName = 'Video';
+  bool _scanning = false;
 
   @override
   void initState() {
@@ -84,7 +89,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     if (widget.initialAmount != null) {
       _amountController.text = widget.initialAmount!.toStringAsFixed(2);
     }
-    _currency = widget.initialCurrency ?? 'TRY';
+    _currency = ReceiptScanner.normalizeCurrency(widget.initialCurrency);
     _nextBillingDate = widget.initialRenewalDate ?? _nextBillingDate;
     _descriptionController.text = widget.initialDescription ?? '';
     _categoryName = _category.label;
@@ -99,6 +104,60 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     super.dispose();
   }
 
+  /// Kamera veya galeriden fotoğraf alıp OCR ile formu doldurur.
+  Future<void> _scanFromPhoto({required bool camera}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await ReceiptScanner.pick(camera: camera);
+      if (file == null || !mounted) return;
+      setState(() => _scanning = true);
+      final r = await ReceiptScanner.recognize(file);
+      if (!mounted) return;
+      final found = <String>[];
+      setState(() {
+        final name = r.serviceName?.trim() ?? '';
+        if (name.isNotEmpty) {
+          _serviceController.text = name;
+          _nameController.text = name;
+          found.add(name);
+        }
+        if (r.amount != null && r.amount! > 0) {
+          _amountController.text = r.amount!.toStringAsFixed(2);
+          found.add('${r.amount!.toStringAsFixed(2)} ${r.currency}');
+        }
+        _currency = r.currency;
+        final d = r.transactionDate;
+        if (d != null) {
+          // Ödeme tarihinden bir sonraki yenilemeyi tahmin et.
+          var next = DateTime(d.year, d.month + 1, d.day);
+          while (next.isBefore(DateTime.now())) {
+            next = DateTime(next.year, next.month + 1, next.day);
+          }
+          _nextBillingDate = next;
+        }
+      });
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            found.isEmpty
+                ? 'Fotoğraftan bilgi okunamadı. Daha net bir fotoğraf dene veya elle doldur.'
+                : 'Bulunan: ${found.join(' · ')}. Kaydetmeden önce kontrol et.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Fotoğraf okunamadı. Web\'de OCR için backend (uvicorn) açık olmalı.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
   Future<void> _pickRenewalDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -107,7 +166,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
           : _nextBillingDate,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-      helpText: 'Yenilenme tarihini seç',
+      helpText: tr('Yenilenme tarihini seç'),
     );
     if (picked != null && mounted) {
       setState(() => _nextBillingDate = picked);
@@ -184,6 +243,12 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
               key: _formKey,
               child: ListView(
                 children: [
+                  _ScanCard(
+                    busy: _scanning,
+                    onCamera: () => _scanFromPhoto(camera: true),
+                    onGallery: () => _scanFromPhoto(camera: false),
+                  ),
+                  const SizedBox(height: 18),
                   const Text(
                     'Servis',
                     style: TextStyle(
@@ -221,8 +286,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   const SizedBox(height: 18),
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Abonelik adı',
+                    decoration: InputDecoration(
+                      labelText: tr('Abonelik adı'),
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ad gerekli'
@@ -234,8 +299,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Abonelik ücreti',
+                    decoration: InputDecoration(
+                      labelText: tr('Abonelik ücreti'),
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ücret gerekli'
@@ -253,7 +318,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                         : (_userCategories.isEmpty
                               ? null
                               : _userCategories.first),
-                    decoration: const InputDecoration(labelText: 'Kategori'),
+                    decoration: InputDecoration(labelText: tr('Kategori')),
                     items: _userCategories
                         .map(
                           (name) =>
@@ -270,8 +335,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     borderRadius: BorderRadius.circular(28),
                     onTap: _pickRenewalDate,
                     child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Yenilenme tarihi',
+                      decoration: InputDecoration(
+                        labelText: tr('Yenilenme tarihi'),
                         suffixIcon: Icon(Icons.calendar_month_rounded),
                       ),
                       child: Text(
@@ -281,8 +346,9 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
+                    key: ValueKey('currency-$_currency'),
                     initialValue: _currency,
-                    decoration: const InputDecoration(labelText: 'Para birimi'),
+                    decoration: InputDecoration(labelText: tr('Para birimi')),
                     items: ['TRY', 'USD', 'EUR', 'GBP']
                         .map(
                           (value) => DropdownMenuItem(
@@ -325,8 +391,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _billingCycle,
-                    decoration: const InputDecoration(
-                      labelText: 'Ödeme dönemi',
+                    decoration: InputDecoration(
+                      labelText: tr('Ödeme dönemi'),
                     ),
                     items: ['Aylık', 'Yıllık', 'Haftalık']
                         .map(
@@ -344,8 +410,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     controller: _descriptionController,
                     minLines: 2,
                     maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Açıklama (isteğe bağlı)',
+                    decoration: InputDecoration(
+                      labelText: tr('Açıklama (isteğe bağlı)'),
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -380,4 +446,84 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     'Bulut Depolama' => SubscriptionCategory.cloud,
     _ => SubscriptionCategory.other,
   };
+}
+
+
+/// Formun üstünde: fotoğraf çek / galeriden seç ile otomatik doldurma.
+class _ScanCard extends StatelessWidget {
+  const _ScanCard({
+    required this.busy,
+    required this.onCamera,
+    required this.onGallery,
+  });
+  final bool busy;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.document_scanner_rounded, color: AppColors.primaryLight),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Fatura veya ekran görüntüsünden doldur',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            if (busy)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Ödeme belgesinin fotoğrafını çek; servis, tutar ve tarih OCR ile okunur.',
+          style: TextStyle(color: AppColors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: AppGradientButton(
+                height: 44,
+                onPressed: busy ? null : onCamera,
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.photo_camera_rounded, size: 18),
+                    SizedBox(width: 6),
+                    Text('Fotoğraf çek'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppSecondaryButton(
+                height: 44,
+                onPressed: busy ? null : onGallery,
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.photo_library_outlined, size: 18),
+                    SizedBox(width: 6),
+                    Text('Galeriden'),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

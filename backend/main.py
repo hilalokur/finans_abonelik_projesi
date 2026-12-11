@@ -1,9 +1,27 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import requests
-import pyodbc
 
-app = FastAPI()
+try:  # SQL Server sürücüsü yoksa da (ör. yalnızca AI özellikleri) sunucu açılabilsin
+    import pyodbc
+except ImportError:
+    pyodbc = None
+
+from ai.router import router as ai_router
+from hesap.router import router as hesap_router
+
+app = FastAPI(title="Finans Abonelik Takip API")
+
+# Web (Chrome) sürümünün sunucuya istek atabilmesi için CORS izni
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(ai_router)
+app.include_router(hesap_router)
 
 # SQL Server Bağlantı Ayarları
 DB_CONNECTION_STRING = (

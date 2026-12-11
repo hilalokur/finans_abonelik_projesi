@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:simple_icons/simple_icons.dart';
+import '../l10n/text.dart';
 
 /// A locally bundled Simple Icons glyph with a service-specific fallback.
 class ServiceBrandIcon extends StatelessWidget {

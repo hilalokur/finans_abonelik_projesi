@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../home/home_screen.dart';
 import 'login_screen.dart';
+import '../../l10n/text.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

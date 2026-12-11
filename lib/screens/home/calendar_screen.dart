@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../services/subscription_service.dart';
@@ -7,6 +7,8 @@ import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
 import 'subscription_detail_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -105,7 +107,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         IconButton(
                           onPressed: () => _changeMonth(-1),
                           icon: const Icon(Icons.chevron_left_rounded),
-                          tooltip: 'Önceki ay',
+                          tooltip: tr('Önceki ay'),
                         ),
                         Expanded(
                           child: Text(
@@ -120,7 +122,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         IconButton(
                           onPressed: () => _changeMonth(1),
                           icon: const Icon(Icons.chevron_right_rounded),
-                          tooltip: 'Sonraki ay',
+                          tooltip: tr('Sonraki ay'),
                         ),
                       ],
                     ),

@@ -1,0 +1,23 @@
+SÜRÜM: 10 Aralık 2026 (son)
+
+ÇALIŞTIRMA
+1) backend\BACKEND_BASLAT.bat  -> çift tıkla, siyah pencereyi açık bırak.
+   Chrome'da "10 Aralik - ekstre gruplari" yazmalı.
+2) Android Studio -> Open -> bu klasör -> flutter pub get -> Run (▶)
+
+DENEME EKSTRELERİ (backend\ornek_ekstreler, hepsi kurgusal)
+ 1. ekstre_banka_A_spotify_netflix.pdf      (A, Kasım)
+ 2. ekstre_banka_B_amazon_youtube_hbo.pdf   (B, Kasım)
+ 3. ekstre_banka_A_aralik.pdf               (A, Aralık - Netflix zamlı)
+ 4. ekstre_banka_B_aralik.pdf               (B, Aralık)
+ 5. ekstre_banka_A_ocak_netflix_zam.pdf     (A, Ocak - Netflix 2. zam)
+Önce "Kayıtlı analizi temizle", sonra bu sırayla yükle.
+
+BU SÜRÜMDE
+- Ekstreler banka/kart ve döneme göre ayrı kutularda, filtreli
+- Ekstre özet/toplam satırları işlem sayılmaz
+- 2 farklı ayda görülen abonelik otomatik eklenir + bildirim
+- Zam: tutar güncellenir, fiyat geçmişi, bildirim, ana sayfada "↑ %.. zam"
+- HBO Max tanınır; listede olmayan bankalar adıyla okunur
+- Giriş ekranında Türkçe | English seçimi
+- Ekstre ekranında sunucu sürümü kontrolü (yeşil/kırmızı)

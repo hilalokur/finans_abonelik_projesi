@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../home/home_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -95,8 +97,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       TextFormField(
                         controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Ad Soyad',
+                        decoration: InputDecoration(
+                          labelText: tr('Ad Soyad'),
                           prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
                         validator: (value) =>
@@ -122,7 +124,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: _passwordController,
                         obscureText: _obscurePassword,
                         decoration: InputDecoration(
-                          labelText: 'Şifre',
+                          labelText: tr('Şifre'),
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
                             onPressed: () => setState(
@@ -137,10 +139,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Şifre gerekli';
+                            return tr('Şifre gerekli');
                           }
                           if (value.length < 6) {
-                            return 'Şifre en az 6 karakter olmalı';
+                            return tr('Şifre en az 6 karakter olmalı');
                           }
                           return null;
                         },
@@ -150,7 +152,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: _confirmController,
                         obscureText: _obscureConfirm,
                         decoration: InputDecoration(
-                          labelText: 'Şifre Tekrar',
+                          labelText: tr('Şifre Tekrar'),
                           prefixIcon: const Icon(Icons.lock_reset_rounded),
                           suffixIcon: IconButton(
                             onPressed: () => setState(
@@ -165,7 +167,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         validator: (value) {
                           if (value != _passwordController.text) {
-                            return 'Şifreler eşleşmiyor';
+                            return tr('Şifreler eşleşmiyor');
                           }
                           return null;
                         },

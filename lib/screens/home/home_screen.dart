@@ -1,16 +1,22 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/user_profile.dart';
 import '../../services/app_preferences.dart';
 import '../../services/payment_record_service.dart';
+import '../../services/push_notification_service.dart';
+import '../../services/subscription_service.dart';
+import '../../services/usage_survey_service.dart';
 import '../../widgets/app_bottom_navigation.dart';
 import '../../widgets/app_components.dart';
 import 'add_subscription_screen.dart';
 import 'analysis_screen.dart';
+import 'assistant_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
 import 'profile_screen.dart';
 import 'subscriptions_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class HomeScreen extends StatefulWidget {
   final UserProfile user;
@@ -33,6 +39,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadUserPreferences() async {
     await AppPreferences.instance.initializeForUser(widget.user.email);
     await PaymentRecordService.instance.load();
+    // Telefon bildirimleri: izin iste ve ödeme hatırlatmalarını kur (web'de atlanır).
+    PushNotificationService.instance.init().catchError((Object e) {
+      debugPrint('Bildirimler kurulamadı: $e');
+    });
+    try {
+      await SubscriptionService.instance.loadForCurrentUser();
+      await UsageSurveyService.instance.syncFromServer();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Abonelikler yüklenemedi: $error')),
+      );
+    }
   }
 
   @override
@@ -54,7 +73,17 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: _selectedIndex == 1
           ? AppGradientFab(
               onPressed: _openAddSubscription,
-              tooltip: 'Abonelik ekle',
+              tooltip: tr('Abonelik ekle'),
+            )
+          : _selectedIndex == 0
+          ? FloatingActionButton.extended(
+              heroTag: 'assistant',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AssistantScreen()),
+              ),
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: const Text('Asistan'),
             )
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,

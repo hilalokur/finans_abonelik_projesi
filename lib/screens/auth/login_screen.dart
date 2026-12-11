@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import '../home/home_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -80,6 +83,25 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _loginWithGoogle() async {
+    setState(() => _loading = true);
+    try {
+      final user = await AppAuthService.signInWithGoogle();
+      if (!mounted || user == null) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => HomeScreen(user: user)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   void _continueAsGuest() {
     Navigator.pushReplacement(
       context,
@@ -87,30 +109,19 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _resetPassword() async {
-    final email = _emailController.text.trim();
-    if (!email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Önce geçerli bir e-posta adresi girin.')),
-      );
-      return;
-    }
-    try {
-      await AppAuthService.sendPasswordResetEmail(email);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Şifre sıfırlama bağlantısı gönderildi.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-    }
+  void _resetPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            ForgotPasswordScreen(initialEmail: _emailController.text.trim()),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    LanguageScope.of(context); // dil düğmesinin yazısı da güncellensin
     return Scaffold(
       body: AppBackground(
         imagePath: 'assets/images/4.jpg',
@@ -129,6 +140,30 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      // Seçili dil işaretli görünür: Türkçe | English
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          selectedBackgroundColor: AppColors.primary,
+                          selectedForegroundColor: Colors.white,
+                          foregroundColor: Colors.white70,
+                        ),
+                        segments: const [
+                          ButtonSegment(
+                            value: 'tr',
+                            icon: Icon(Icons.language_rounded, size: 16),
+                            label: Text('Türkçe'),
+                          ),
+                          ButtonSegment(value: 'en', label: Text('English')),
+                        ],
+                        selected: {AppLanguage.instance.code},
+                        onSelectionChanged: (s) =>
+                            AppLanguage.instance.setCode(s.first),
+                      ),
+                    ),
                     SizedBox(
                       width: 96,
                       height: 96,
@@ -177,12 +212,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: _decoration(
-                              'E-posta adresi',
+                              'E-posta adresi (ör. ad@gmail.com)',
                               Icons.mail_outline_rounded,
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'E-posta girin';
+                                return tr('E-posta girin');
                               }
                               return null;
                             },
@@ -207,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             validator: (value) {
                               if (value == null || value.isEmpty) {
-                                return 'Şifre girin';
+                                return tr('Şifre girin');
                               }
                               return null;
                             },
@@ -293,6 +328,44 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                           const SizedBox(height: 18),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _loading ? null : _loginWithGoogle,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF1F1F1F),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(36),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'G',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF4285F4),
+                                    ),
+                                  ),
+                                  SizedBox(width: 10),
+                                  Text(
+                                    'Google ile Giriş Yap',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           SizedBox(
                             width: double.infinity,
                             child: OutlinedButton.icon(

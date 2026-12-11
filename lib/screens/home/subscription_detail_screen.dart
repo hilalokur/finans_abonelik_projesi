@@ -1,5 +1,5 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../services/notification_service.dart';
@@ -11,6 +11,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class SubscriptionDetailScreen extends StatefulWidget {
   const SubscriptionDetailScreen({super.key, required this.subscription});
@@ -55,7 +57,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
           children: [
             TextField(
               controller: nameController,
-              decoration: const InputDecoration(labelText: 'Abonelik adı'),
+              decoration: InputDecoration(labelText: tr('Abonelik adı')),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -183,12 +185,12 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
         actions: [
           IconButton(
             onPressed: _edit,
-            tooltip: 'Düzenle',
+            tooltip: tr('Düzenle'),
             icon: const Icon(Icons.edit_outlined),
           ),
           IconButton(
             onPressed: _delete,
-            tooltip: 'Sil',
+            tooltip: tr('Sil'),
             icon: const Icon(Icons.delete_outline_rounded),
           ),
         ],
@@ -254,7 +256,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                       ),
                       if (CurrencyService.instance.rateDate != null)
                         Text(
-                          'Kur tarihi: ${_formatDate(CurrencyService.instance.rateDate!)}${CurrencyService.instance.isStale ? ' · eski önbellek' : ''}',
+                          'Kur: ${CurrencyService.instance.sourceLabel.isEmpty ? '' : '${CurrencyService.instance.sourceLabel} · '}${_formatDate(CurrencyService.instance.rateDate!)}${CurrencyService.instance.isStale ? ' · eski önbellek' : ''}',
                           style: const TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_preferences.dart';
 import '../theme/app_theme.dart';
+import '../l10n/text.dart';
 
 class AppCard extends StatelessWidget {
   const AppCard({
