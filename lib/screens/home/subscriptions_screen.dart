@@ -7,6 +7,7 @@ import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
 import 'subscription_detail_screen.dart';
+import 'add_subscription_screen.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
 
@@ -192,9 +193,24 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                           padding: const EdgeInsets.all(24),
                           child: AppEmptyState(
                             title: service.subscriptions.isEmpty
-                                ? 'Henüz abonelik eklenmemiş.'
+                                ? 'Henüz abonelik eklenmemiş'
                                 : 'Bu filtrede abonelik bulunamadı.',
+                            message: service.subscriptions.isEmpty
+                                ? 'İlk aboneliğini ekleyerek takibe başlayabilirsin.'
+                                : null,
                             icon: Icons.subscriptions_outlined,
+                            actionLabel: service.subscriptions.isEmpty
+                                ? 'İlk Aboneliğini Ekle'
+                                : null,
+                            onAction: service.subscriptions.isEmpty
+                                ? () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const AddSubscriptionScreen(),
+                                    ),
+                                  )
+                                : null,
                           ),
                         ),
                       )

@@ -243,6 +243,20 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
               key: _formKey,
               child: ListView(
                 children: [
+                  const Text(
+                    'Aboneliği ekle',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Servisi, ücretini ve yenileme tarihini gir.',
+                    style: TextStyle(color: AppColors.muted, height: 1.4),
+                  ),
+                  const SizedBox(height: 18),
                   _ScanCard(
                     busy: _scanning,
                     onCamera: () => _scanFromPhoto(camera: true),
@@ -288,6 +302,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     controller: _nameController,
                     decoration: InputDecoration(
                       labelText: tr('Abonelik adı'),
+                      hintText: 'Örn. Netflix',
+                      helperText: 'Aboneliği tanıyacağın kısa bir ad',
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ad gerekli'
@@ -301,6 +317,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: tr('Abonelik ücreti'),
+                      hintText: 'Örn. 149,99',
+                      helperText: 'Bir ödeme dönemindeki toplam tutarı gir',
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ücret gerekli'
@@ -391,9 +409,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _billingCycle,
-                    decoration: InputDecoration(
-                      labelText: tr('Ödeme dönemi'),
-                    ),
+                    decoration: InputDecoration(labelText: tr('Ödeme dönemi')),
                     items: ['Aylık', 'Yıllık', 'Haftalık']
                         .map(
                           (value) => DropdownMenuItem(
@@ -447,7 +463,6 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
     _ => SubscriptionCategory.other,
   };
 }
-
 
 /// Formun üstünde: fotoğraf çek / galeriden seç ile otomatik doldurma.
 class _ScanCard extends StatelessWidget {

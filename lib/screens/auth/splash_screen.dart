@@ -79,19 +79,17 @@ class _SplashScreenState extends State<SplashScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 126,
-                    height: 126,
+                    width: 112,
+                    height: 112,
                     decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(
-                        color: AppColors.primaryLight.withValues(alpha: .7),
-                      ),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: .42),
-                          blurRadius: 34,
-                          spreadRadius: 2,
+                          color: const Color(0x16506A8A),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
@@ -103,17 +101,14 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   const SizedBox(height: 22),
                   const Text(
-                    'Abonelik ve Finans Takip Sistemi',
+                    'Aboneliklerin tek yerde',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: 26,
                       height: 1.2,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
-                      color: AppColors.lavender,
-                      shadows: [
-                        Shadow(color: AppColors.primary, blurRadius: 20),
-                      ],
+                      letterSpacing: -.4,
+                      color: AppColors.text,
                     ),
                   ),
                   const SizedBox(height: 8),

@@ -13,7 +13,7 @@ import 'analysis_screen.dart';
 import 'assistant_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
-import 'profile_screen.dart';
+import 'settings_screen.dart';
 import 'subscriptions_screen.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
@@ -65,7 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const SubscriptionsScreen(),
       const CalendarScreen(),
       const AnalysisScreen(),
-      ProfileScreen(user: widget.user),
+      const SettingsScreen(),
     ];
 
     return Scaffold(

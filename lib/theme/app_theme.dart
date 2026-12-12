@@ -1,23 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../services/app_preferences.dart';
 
 class AppColors {
-  static const background = Color(0xFF09051B);
-  static const surface = Color(0xDD17102B);
-  static const surfaceSolid = Color(0xFF17102B);
-  static const surfaceAlt = Color(0x668B5CF6);
-  static const primary = Color(0xFF8B5CF6);
-
-  /// Kullanıcının seçtiği vurgu rengi (varsayılan lavanta #C4B5FD).
-  static Color get primaryLight => AppPreferences.instance.accentColor;
-  static const lavender = Color(0xFFE9D5FF);
-  static const text = Color(0xFFFFFFFF);
-  static const muted = Color(0xFFB8B2CC);
-  static const cyan = Color(0xFFC4B5FD);
-  static const success = Color(0xFFC4B5FD);
-  static const danger = Color(0xFFE9D5FF);
-  static const warning = Color(0xFFC4B5FD);
+  static const background = Color(0xFFF8FAFC);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceSolid = Color(0xFFFFFFFF);
+  static const surfaceAlt = Color(0xFFE2E8F0);
+  static const primary = Color(0xFF506A8A);
+  static const primaryLight = Color(0xFF506A8A);
+  static const lavender = Color(0xFF334155);
+  static const text = Color(0xFF1E293B);
+  static const muted = Color(0xFF64748B);
+  static const cyan = Color(0xFF7AA3A6);
+  static const success = Color(0xFF86C7A8);
+  static const danger = Color(0xFFE39A9A);
+  static const warning = Color(0xFFE2C28A);
 }
 
 class AppTheme {
@@ -30,9 +27,9 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       primaryColor: AppColors.primary,
-      colorScheme: ColorScheme.dark(
+      colorScheme: ColorScheme.light(
         primary: AppColors.primary,
         secondary: accent,
         surface: AppColors.surfaceSolid,
@@ -76,7 +73,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          foregroundColor: AppColors.text,
+          foregroundColor: Colors.white,
           backgroundColor: AppColors.primary,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
           shape: RoundedRectangleBorder(

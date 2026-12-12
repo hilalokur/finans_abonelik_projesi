@@ -27,21 +27,19 @@ class _LoginScreenState extends State<LoginScreen> {
   InputDecoration _decoration(String hint, IconData icon, {Widget? suffix}) =>
       InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Color(0xFFB8B2CC)),
+        hintStyle: const TextStyle(color: AppColors.muted),
         prefixIcon: Icon(icon, color: AppColors.primaryLight),
         suffixIcon: suffix,
         filled: true,
-        fillColor: const Color(0xF217102B),
-        contentPadding: const EdgeInsets.symmetric(vertical: 20),
+        fillColor: AppColors.surface,
+        contentPadding: const EdgeInsets.symmetric(vertical: 18),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(30),
-          borderSide: BorderSide(
-            color: AppColors.primaryLight.withValues(alpha: .6),
-          ),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(30),
-          borderSide: const BorderSide(color: Color(0xFFE9D5FF), width: 1.5),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       );
 
@@ -124,9 +122,6 @@ class _LoginScreenState extends State<LoginScreen> {
     LanguageScope.of(context); // dil düğmesinin yazısı da güncellensin
     return Scaffold(
       body: AppBackground(
-        imagePath: 'assets/images/4.jpg',
-        overlayColor: const Color(0x8C09051B),
-        premiumDarkGradient: true,
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -149,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           visualDensity: VisualDensity.compact,
                           selectedBackgroundColor: AppColors.primary,
                           selectedForegroundColor: Colors.white,
-                          foregroundColor: Colors.white70,
+                          foregroundColor: AppColors.muted,
                         ),
                         segments: const [
                           ButtonSegment(
@@ -173,35 +168,22 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [
-                          Color(0xFFE9D5FF),
-                          Color(0xFFC4B5FD),
-                          Color(0xFFFFFFFF),
-                        ],
-                      ).createShader(bounds),
-                      child: const Text(
-                        'Abonelik ve Finans Takip Sistemi',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 27,
-                          height: 1.2,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(color: Color(0xFFC4B5FD), blurRadius: 16),
-                            Shadow(color: Color(0xFF8B5CF6), blurRadius: 28),
-                          ],
-                        ),
+                    const Text(
+                      'Abonelik ve Finans Takip Sistemi',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 27,
+                        height: 1.2,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.4,
+                        color: AppColors.text,
                       ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
                       'Tüm aboneliklerin ve düzenli giderlerin tek bir yerde.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, color: Color(0xFFB8B2CC)),
+                      style: TextStyle(fontSize: 16, color: AppColors.muted),
                     ),
                     const SizedBox(height: 28),
                     Form(
@@ -253,7 +235,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               onPressed: _resetPassword,
                               child: const Text(
                                 'Şifremi unuttum?',
-                                style: TextStyle(color: Color(0xFFE9D5FF)),
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
@@ -285,17 +270,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                       width: double.infinity,
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: [
-                                            AppColors.primaryLight,
-                                            Color(0xFF8B5CF6),
-                                          ],
-                                        ),
+                                        color: AppColors.primary,
                                         borderRadius: BorderRadius.circular(28),
                                         boxShadow: const [
                                           BoxShadow(
-                                            color: Color(0x668B5CF6),
-                                            blurRadius: 18,
+                                            color: Color(0x1A506A8A),
+                                            blurRadius: 10,
+                                            offset: Offset(0, 4),
                                           ),
                                         ],
                                       ),
@@ -313,17 +294,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           Row(
                             children: const [
                               Expanded(
-                                child: Divider(color: Color(0x99C4B5FD)),
+                                child: Divider(color: Color(0xFFE2E8F0)),
                               ),
                               Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 12),
                                 child: Text(
                                   'veya',
-                                  style: TextStyle(color: Color(0xFFB8B2CC)),
+                                  style: TextStyle(color: AppColors.muted),
                                 ),
                               ),
                               Expanded(
-                                child: Divider(color: Color(0x99C4B5FD)),
+                                child: Divider(color: Color(0xFFE2E8F0)),
                               ),
                             ],
                           ),
@@ -390,7 +371,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: const Text(
                                 'Misafir Olarak Devam Et',
                                 style: TextStyle(
-                                  color: Color(0xFFFFFFFF),
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -405,7 +386,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         const Text(
                           'Hesabın yok mu?',
-                          style: TextStyle(color: Color(0xFFB8B2CC)),
+                          style: TextStyle(color: AppColors.muted),
                         ),
                         TextButton(
                           onPressed: () {
@@ -419,7 +400,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: const Text(
                             'Kayıt ol',
                             style: TextStyle(
-                              color: Color(0xFFE9D5FF),
+                              color: AppColors.primary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
