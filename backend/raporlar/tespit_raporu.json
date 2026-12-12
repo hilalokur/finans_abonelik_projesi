@@ -1,0 +1,22 @@
+{
+ "kural": {
+  "kesinlik": 0.993,
+  "duyarlilik": 0.868,
+  "F1": 0.926
+ },
+ "rastgele_orman": {
+  "kesinlik": 0.999,
+  "duyarlilik": 0.999,
+  "F1": 0.999
+ },
+ "gradyan_artirma": {
+  "kesinlik": 0.999,
+  "duyarlilik": 0.997,
+  "F1": 0.998
+ },
+ "mcnemar_kural_vs_RO": {
+  "b": 1,
+  "c": 244,
+  "p": 0.0
+ }
+}

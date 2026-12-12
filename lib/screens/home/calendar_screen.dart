@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../services/subscription_service.dart';
@@ -7,6 +7,8 @@ import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
 import 'subscription_detail_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -34,18 +36,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   List<SubscriptionModel> _paymentsFor(DateTime day) => _service.subscriptions
       .where((item) => item.isActive)
-      .where((item) => _nextDateInMonth(item, _month)?.day == day.day)
+      .where((item) => _occursOn(item, day))
       .toList();
 
-  DateTime? _nextDateInMonth(SubscriptionModel item, DateTime month) {
-    var date = DateUtils.dateOnly(item.nextBillingDate);
-    final first = DateTime(month.year, month.month);
-    final afterLast = DateTime(month.year, month.month + 1);
-    for (var guard = 0; guard < 500 && date.isBefore(first); guard++) {
+  bool _occursOn(SubscriptionModel item, DateTime day) {
+    var date = DateUtils.dateOnly(item.startDate ?? item.nextBillingDate);
+    final target = DateUtils.dateOnly(day);
+    if (date.isAfter(target)) return false;
+
+    for (var guard = 0; guard < 500; guard++) {
+      if (DateUtils.isSameDay(date, target)) return true;
+      if (date.isAfter(target)) return false;
       date = _advance(date, item.billingCycle);
     }
-    if (!date.isBefore(afterLast) || date.isBefore(first)) return null;
-    return date;
+    return false;
   }
 
   DateTime _advance(DateTime date, String cycle) {
@@ -105,7 +109,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         IconButton(
                           onPressed: () => _changeMonth(-1),
                           icon: const Icon(Icons.chevron_left_rounded),
-                          tooltip: 'Önceki ay',
+                          tooltip: tr('Önceki ay'),
                         ),
                         Expanded(
                           child: Text(
@@ -120,7 +124,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         IconButton(
                           onPressed: () => _changeMonth(1),
                           icon: const Icon(Icons.chevron_right_rounded),
-                          tooltip: 'Sonraki ay',
+                          tooltip: tr('Sonraki ay'),
                         ),
                       ],
                     ),
@@ -159,7 +163,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
               const SizedBox(height: 20),
               Text(
-                '${_selectedDate.day} ${_monthName(_selectedDate.month)} ödemeleri',
+                '${_selectedDate.day} ${_monthName(_selectedDate.month)}'
+                '${selectedPayments.isEmpty ? ' • ödeme yok' : ' • ${selectedPayments.length} ödeme'}',
                 style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
@@ -175,8 +180,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 )
               else
                 ...selectedPayments.map(
-                  (item) =>
-                      _paymentCard(item, date: _nextDateInMonth(item, _month)),
+                  (item) => _paymentCard(item, date: _selectedDate),
                 ),
               const SizedBox(height: 18),
               const Text(
@@ -220,6 +224,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final isSelected = DateUtils.isSameDay(date, _selectedDate);
         final isToday = DateUtils.isSameDay(date, DateTime.now());
         final hasPayment = isCurrentMonth && _paymentsFor(date).isNotEmpty;
+        final paymentCount = isCurrentMonth ? _paymentsFor(date).length : 0;
         return InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: isCurrentMonth
@@ -253,26 +258,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: hasPayment
-                        ? AppColors.primaryLight
-                        : Colors.transparent,
-                    shape: BoxShape.circle,
-                    boxShadow: hasPayment
-                        ? [
-                            BoxShadow(
-                              color: AppColors.primaryLight.withValues(
-                                alpha: .6,
-                              ),
-                              blurRadius: 5,
-                            ),
-                          ]
-                        : null,
-                  ),
-                ),
+                if (hasPayment)
+                  Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 16,
+                      minHeight: 16,
+                    ),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.white : AppColors.primaryLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$paymentCount',
+                      style: TextStyle(
+                        color: isSelected ? AppColors.primary : Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 16, height: 16),
               ],
             ),
           ),

@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+requests
+numpy
+opencv-python-headless
+pytesseract
+Pillow
+pdfplumber
+scikit-learn
+scipy
+# isteğe bağlı: daha fazla tahmin modeli
+statsmodels
+# prophet   (Windows'ta kurulumu sorunlu olabilir; yoksa diğer modeller kullanılır)
+# isteğe bağlı: SQL Server
+pyodbc

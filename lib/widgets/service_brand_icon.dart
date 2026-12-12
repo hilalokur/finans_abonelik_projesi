@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:simple_icons/simple_icons.dart';
+import '../l10n/text.dart';
 
 /// A locally bundled Simple Icons glyph with a service-specific fallback.
 class ServiceBrandIcon extends StatelessWidget {
@@ -26,9 +27,9 @@ class ServiceBrandIcon extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFF17102B),
+        color: const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFF34264F)),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: icon == null
           ? _ServiceFallback(service: service, color: color, size: size)

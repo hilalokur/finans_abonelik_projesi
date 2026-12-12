@@ -1,0 +1,23 @@
+{
+ "naif": {
+  "MAE": 122.98,
+  "RMSE": 221.9,
+  "MAPE_%": 9.46
+ },
+ "hareketli_ortalama": {
+  "MAE": 251.67,
+  "RMSE": 363.51,
+  "MAPE_%": 18.4
+ },
+ "holt": {
+  "MAE": 256.3,
+  "RMSE": 347.04,
+  "MAPE_%": 17.43
+ },
+ "abonelik_bazli": {
+  "MAE": 120.45,
+  "RMSE": 223.92,
+  "MAPE_%": 9.81
+ },
+ "kisi_sayisi": 300
+}

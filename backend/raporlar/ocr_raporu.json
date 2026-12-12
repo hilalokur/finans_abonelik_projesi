@@ -1,0 +1,77 @@
+{
+ "iyi": {
+  "gorsel": 28,
+  "raw": {
+   "satir": 346,
+   "satir_bulma_%": 100.0,
+   "date_%": 100.0,
+   "merchant_%": 98.3,
+   "amount_%": 100.0,
+   "currency_%": 100.0,
+   "tum_alanlar_%": 98.3,
+   "ortalama_alan_%": 99.6,
+   "CER_%": 0.23
+  },
+  "improved": {
+   "satir": 346,
+   "satir_bulma_%": 99.7,
+   "date_%": 99.7,
+   "merchant_%": 99.7,
+   "amount_%": 99.1,
+   "currency_%": 99.7,
+   "tum_alanlar_%": 99.1,
+   "ortalama_alan_%": 99.6,
+   "CER_%": 0.29
+  }
+ },
+ "dusuk": {
+  "gorsel": 20,
+  "raw": {
+   "satir": 265,
+   "satir_bulma_%": 86.0,
+   "date_%": 83.4,
+   "merchant_%": 80.0,
+   "amount_%": 82.6,
+   "currency_%": 86.0,
+   "tum_alanlar_%": 77.4,
+   "ortalama_alan_%": 83.0,
+   "CER_%": 3.72
+  },
+  "improved": {
+   "satir": 265,
+   "satir_bulma_%": 89.4,
+   "date_%": 88.7,
+   "merchant_%": 86.0,
+   "amount_%": 86.8,
+   "currency_%": 89.4,
+   "tum_alanlar_%": 84.2,
+   "ortalama_alan_%": 87.7,
+   "CER_%": 3.3
+  }
+ },
+ "tumu": {
+  "gorsel": 48,
+  "raw": {
+   "satir": 611,
+   "satir_bulma_%": 93.9,
+   "date_%": 92.8,
+   "merchant_%": 90.3,
+   "amount_%": 92.5,
+   "currency_%": 93.9,
+   "tum_alanlar_%": 89.2,
+   "ortalama_alan_%": 92.4,
+   "CER_%": 1.75
+  },
+  "improved": {
+   "satir": 611,
+   "satir_bulma_%": 95.3,
+   "date_%": 94.9,
+   "merchant_%": 93.8,
+   "amount_%": 93.8,
+   "currency_%": 95.3,
+   "tum_alanlar_%": 92.6,
+   "ortalama_alan_%": 94.4,
+   "CER_%": 1.6
+  }
+ }
+}

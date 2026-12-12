@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../services/app_preferences.dart';
@@ -11,6 +11,8 @@ import '../../services/subscription_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 enum _AnalysisPeriod { monthly, yearly, all }
 
@@ -101,7 +103,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
                   ),
                   PopupMenuButton<String>(
-                    tooltip: 'Raporu dışa aktar',
+                    tooltip: tr('Raporu dışa aktar'),
                     onSelected: (format) => _export(format, currency),
                     itemBuilder: (_) => const [
                       PopupMenuItem(

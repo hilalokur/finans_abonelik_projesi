@@ -3,9 +3,14 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+import 'ai_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Cached Frankfurter reference rates, normalized as quote units per TRY.
+/// Döviz kurları, "1 TL = ? yabancı para" olarak saklanır.
+/// Kaynak: TCMB gösterge kurları (döviz satış), backend üzerinden alınır
+/// (TCMB tarayıcıdan doğrudan çağrılamadığı için). Backend'e ulaşılamazsa
+/// Avrupa Merkez Bankası referans kurları (Frankfurter) yedek olarak kullanılır.
 class CurrencyService extends ChangeNotifier {
   CurrencyService._();
   static final CurrencyService instance = CurrencyService._();
@@ -15,12 +20,23 @@ class CurrencyService extends ChangeNotifier {
   final Map<String, double> _rates = {'TRY': 1};
   DateTime? _rateDate;
   DateTime? _fetchedAt;
+  String _source = '';
   bool _stale = true;
   bool _loading = false;
 
   Map<String, double> get rates => Map.unmodifiable(_rates);
   DateTime? get rateDate => _rateDate;
   DateTime? get fetchedAt => _fetchedAt;
+
+  /// Kurun kaynağı, ör. "TCMB".
+  String get source => _source;
+
+  /// Ekranda gösterilecek kısa kaynak adı.
+  String get sourceLabel => _source.startsWith('TCMB')
+      ? 'TCMB'
+      : _source.isEmpty
+      ? ''
+      : 'ECB';
   bool get isStale => _stale;
   bool get isLoading => _loading;
 
@@ -39,6 +55,7 @@ class CurrencyService extends ChangeNotifier {
         ..addAll(rates);
       _rateDate = DateTime.tryParse(map['rateDate'] as String? ?? '');
       _fetchedAt = DateTime.tryParse(map['fetchedAt'] as String? ?? '');
+      _source = map['source'] as String? ?? '';
       _stale = true;
       notifyListeners();
     } catch (_) {
@@ -46,11 +63,64 @@ class CurrencyService extends ChangeNotifier {
     }
   }
 
+  Future<void> _store(
+    Map<String, double> next,
+    DateTime? date,
+    String source, {
+    bool stale = false,
+  }) async {
+    _rates
+      ..clear()
+      ..addAll(next);
+    _rateDate = date;
+    _fetchedAt = DateTime.now();
+    _source = source;
+    _stale = stale;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _cacheKey,
+      jsonEncode({
+        'rates': _rates,
+        'rateDate': _rateDate?.toIso8601String(),
+        'fetchedAt': _fetchedAt?.toIso8601String(),
+        'source': _source,
+      }),
+    );
+  }
+
   Future<void> refreshRates({http.Client? client}) async {
     if (_loading) return;
     _loading = true;
     notifyListeners();
     final requestClient = client ?? http.Client();
+    // 1) TCMB kurları (backend üzerinden)
+    try {
+      final res = await requestClient
+          .get(Uri.parse('${AiApiService.baseUrl}/ai/kurlar'))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final j = jsonDecode(utf8.decode(res.bodyBytes));
+        if (j is Map && j['USD'] is num && j['EUR'] is num && j['GBP'] is num) {
+          final next = <String, double>{
+            'TRY': 1,
+            for (final c in ['USD', 'EUR', 'GBP']) c: 1 / (j[c] as num).toDouble(),
+          };
+          await _store(
+            next,
+            DateTime.tryParse(j['tarih']?.toString() ?? ''),
+            j['kaynak']?.toString() ?? 'TCMB',
+            stale: j['guncel'] == false,
+          );
+          if (client == null) requestClient.close();
+          _loading = false;
+          notifyListeners();
+          return;
+        }
+      }
+    } catch (_) {
+      // backend kapalı: Avrupa Merkez Bankası kuruna geç
+    }
+    // 2) Yedek: Avrupa Merkez Bankası referans kurları (Frankfurter)
     try {
       final uri = Uri.https('api.frankfurter.dev', '/v2/rates', {
         'base': 'TRY',
@@ -80,21 +150,7 @@ class CurrencyService extends ChangeNotifier {
       }
       if (!_validRateMap(next))
         throw const FormatException('Missing supported currencies');
-      _rates
-        ..clear()
-        ..addAll(next);
-      _rateDate = latestDate;
-      _fetchedAt = DateTime.now();
-      _stale = false;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _cacheKey,
-        jsonEncode({
-          'rates': _rates,
-          'rateDate': _rateDate?.toIso8601String(),
-          'fetchedAt': _fetchedAt?.toIso8601String(),
-        }),
-      );
+      await _store(next, latestDate, 'Avrupa Merkez Bankası');
     } catch (_) {
       // Keep last successful cache; callers can clearly identify it as stale.
       _stale = true;

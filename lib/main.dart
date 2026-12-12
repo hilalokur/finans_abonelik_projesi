@@ -6,10 +6,12 @@ import 'package:finans_abonelik_projesi/screens/auth/splash_screen.dart';
 import 'package:finans_abonelik_projesi/services/currency_service.dart';
 import 'package:finans_abonelik_projesi/services/app_preferences.dart';
 import 'package:finans_abonelik_projesi/theme/app_theme.dart';
+import 'package:finans_abonelik_projesi/l10n/app_language.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppPreferences.instance.loadLastAccent();
+  await AppLanguage.instance.load();
   unawaited(() async {
     await CurrencyService.instance.loadCache();
     await CurrencyService.instance.refreshRates();
@@ -22,18 +24,19 @@ class SubtrackApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: AppPreferences.instance,
+    animation: Listenable.merge([AppPreferences.instance, AppLanguage.instance]),
     builder: (context, _) {
       final accent = AppPreferences.instance.accentColor;
       return MaterialApp(
-        title: 'Abonelik ve Finans Takip Sistemi',
+        title: tr('Abonelik ve Finans Takip Sistemi'),
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkThemeWith(
           accent,
           animationsEnabled: AppPreferences.instance.animations,
         ),
-        builder: (context, child) =>
-            _AccentRebuilder(child: child ?? const SizedBox.shrink()),
+        builder: (context, child) => LanguageScope(
+          child: _AccentRebuilder(child: child ?? const SizedBox.shrink()),
+        ),
         home: const SplashScreen(),
       );
     },

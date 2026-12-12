@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
 import '../../services/subscription_service.dart';
@@ -7,6 +7,9 @@ import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
 import 'subscription_detail_screen.dart';
+import 'add_subscription_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 enum _SubscriptionFilter { all, active, upcoming, cancelled }
 
@@ -132,7 +135,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 child: AppTextField(
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
-                  hintText: 'Abonelik ara',
+                  hintText: tr('Abonelik ara'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isEmpty
                       ? null
@@ -190,9 +193,24 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                           padding: const EdgeInsets.all(24),
                           child: AppEmptyState(
                             title: service.subscriptions.isEmpty
-                                ? 'Henüz abonelik eklenmemiş.'
+                                ? 'Henüz abonelik eklenmemiş'
                                 : 'Bu filtrede abonelik bulunamadı.',
+                            message: service.subscriptions.isEmpty
+                                ? 'İlk aboneliğini ekleyerek takibe başlayabilirsin.'
+                                : null,
                             icon: Icons.subscriptions_outlined,
+                            actionLabel: service.subscriptions.isEmpty
+                                ? 'İlk Aboneliğini Ekle'
+                                : null,
+                            onAction: service.subscriptions.isEmpty
+                                ? () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const AddSubscriptionScreen(),
+                                    ),
+                                  )
+                                : null,
                           ),
                         ),
                       )
@@ -286,7 +304,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                         color: AppColors.primaryLight,
                         size: 20,
                       ),
-                      tooltip: 'Ücreti düzenle',
+                      tooltip: tr('Ücreti düzenle'),
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
@@ -296,7 +314,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                         color: AppColors.lavender,
                         size: 20,
                       ),
-                      tooltip: 'Sil',
+                      tooltip: tr('Sil'),
                     ),
                   ],
                 ),

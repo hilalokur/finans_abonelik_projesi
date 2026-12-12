@@ -1,16 +1,19 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
-import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 
+import '../../services/ai_api_service.dart';
 import '../../services/receipt_ocr_service.dart';
-import '../../services/bank_transaction_analyzer.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import 'add_subscription_screen.dart';
+import 'ai_statement_screen.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 enum _ImageChoice { camera, gallery, files }
 
@@ -77,7 +80,7 @@ class _OcrScreenState extends State<OcrScreen> {
         ),
       );
       if (choice == null || !mounted) return;
-      if (choice == _ImageChoice.files) {
+      if (choice == _ImageChoice.files && !kIsWeb) {
         final picked = await FilePicker.pickFiles(
           type: FileType.custom,
           allowedExtensions: const ['png', 'jpg', 'jpeg'],
@@ -85,102 +88,56 @@ class _OcrScreenState extends State<OcrScreen> {
         if (picked.isEmpty || picked.first.path == null) {
           return;
         }
-        await _scan(picked.first.path!);
+        await _scan(XFile(picked.first.path!));
         return;
       }
+      // Web'de dosya yolu olmadığı için dosya seçimi de galeri seçicisiyle yapılır.
       final image = await _picker.pickImage(
-        source: choice == _ImageChoice.camera
+        source: choice == _ImageChoice.camera && !kIsWeb
             ? ImageSource.camera
             : ImageSource.gallery,
         imageQuality: 90,
       );
-      if (image != null) await _scan(image.path);
+      if (image != null) await _scan(image);
     } catch (_) {
       if (!mounted) return;
       setState(() => _errorMessage = 'Kamera veya görsel seçici açılamadı.');
     }
   }
 
-  Future<void> _analyzeBankCsv() async {
+  /// Önce sunucudaki OCR (Tesseract + ön/son işleme) denenir; sunucuya ulaşılamazsa
+  /// Android/iOS'ta cihaz üzerindeki ML Kit yedek olarak kullanılır.
+  Future<ReceiptOcrResult> _recognize(XFile file) async {
     try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['csv'],
+      final r = await AiApiService.instance.scanImage(
+        await file.readAsBytes(),
+        file.name,
       );
-      if (file == null) return;
-      final text = utf8.decode(await file.readAsBytes(), allowMalformed: true);
-      final candidates = const BankTransactionAnalyzer().analyzeCsv(text);
-      if (!mounted) return;
-      if (candidates.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Düzenli aylık ödeme adayı bulunamadı.'),
-          ),
-        );
-        return;
-      }
-      final candidate = await showDialog<RecurringPaymentCandidate>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Olası abonelik ödemeleri'),
-          content: SizedBox(
-            width: 360,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final item in candidates)
-                  ListTile(
-                    title: Text(item.merchant),
-                    subtitle: Text(
-                      '${item.occurrences} işlem · ortalama ${item.averageAmount.toStringAsFixed(2)} ${item.currency}',
-                    ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: () => Navigator.pop(context, item),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Şimdilik geç'),
-            ),
-          ],
-        ),
-      );
-      if (candidate == null || !mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AddSubscriptionScreen(
-            initialServiceName: candidate.merchant,
-            initialAmount: candidate.averageAmount,
-            initialCurrency: candidate.currency,
-            initialRenewalDate: candidate.lastDate.add(
-              const Duration(days: 30),
-            ),
-          ),
-        ),
+      return ReceiptOcrResult(
+        text: r.text,
+        serviceName: r.service,
+        amount: r.amount,
+        currency: r.currency,
+        transactionDate: r.date,
       );
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Banka CSV dosyası okunamadı.')),
-        );
-      }
+      final mobile =
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+      if (mobile) return ReceiptOcrService.instance.scanImage(file.path);
+      rethrow;
     }
   }
 
-  Future<void> _scan(String path) async {
+  Future<void> _scan(XFile file) async {
     setState(() {
       _processing = true;
       _errorMessage = null;
       _result = null;
     });
     try {
-      final result = await ReceiptOcrService.instance.scanImage(path);
+      final result = await _recognize(file);
       if (!mounted) return;
       _serviceController.text = result.serviceName ?? '';
       _amountController.text = result.amount?.toStringAsFixed(2) ?? '';
@@ -197,8 +154,9 @@ class _OcrScreenState extends State<OcrScreen> {
       if (!mounted) return;
       setState(() {
         _processing = false;
-        _errorMessage =
-            'Belge okunamadı. Görsel biçimini ve netliğini kontrol et.';
+        _errorMessage = kIsWeb
+            ? 'Belge okunamadı. Web sürümünde OCR için AI sunucusunun çalışıyor olması gerekir (${AiApiService.baseUrl}).'
+            : 'Belge okunamadı. Görsel biçimini ve netliğini kontrol et.';
       });
     }
   }
@@ -263,7 +221,7 @@ class _OcrScreenState extends State<OcrScreen> {
             ),
             const SizedBox(height: 7),
             const Text(
-              'Fotoğraf çek veya galerinden bir ödeme belgesi seç. Bulunan bilgiler kaydedilmeden önce sana gösterilir.',
+              'Tek bir aboneliği eklemek için faturasını, bütün aboneliklerini bulmak için ekstreni yükle.',
               style: TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 20),
@@ -289,12 +247,13 @@ class _OcrScreenState extends State<OcrScreen> {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    'Fatura veya ödeme belgesi',
+                    'Tek abonelik ekle',
                     style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 7),
                   const Text(
-                    'PNG, JPG ve JPEG görselleri desteklenir.',
+                    'Bir faturanın ya da ödeme e-postasının fotoğrafı. Servis, tutar ve tarih '
+                    'okunur, abonelik formu dolu açılır. (PNG, JPG)',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted),
                   ),
@@ -310,10 +269,37 @@ class _OcrScreenState extends State<OcrScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            AppSecondaryButton(
-              onPressed: _analyzeBankCsv,
-              child: const Text('Banka hareketlerini analiz et (CSV)'),
+            const SizedBox(height: 14),
+            AppCard(
+              padding: const EdgeInsets.all(20),
+              radius: 26,
+              child: Column(
+                children: [
+                  Icon(Icons.receipt_long_rounded, size: 40, color: AppColors.primaryLight),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Ekstreden tüm abonelikleri bul (AI)',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 7),
+                  const Text(
+                    'Kredi kartı ekstresinin ekran görüntüsü, bankanın PDF ekstresi ya da '
+                    'hesap hareketleri dosyası (CSV). Tekrar eden ödemeler bulunur, '
+                    'gelecek ay tahmin edilir.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                  const SizedBox(height: 16),
+                  AppSecondaryButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AiStatementScreen()),
+                    ),
+                    child: const Text('Ekstre yükle (görsel / PDF / CSV)'),
+                  ),
+                ],
+              ),
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 14),
@@ -338,8 +324,8 @@ class _OcrScreenState extends State<OcrScreen> {
                     TextField(
                       controller: _serviceController,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Servis adı',
+                      decoration: InputDecoration(
+                        labelText: tr('Servis adı'),
                         prefixIcon: Icon(Icons.subscriptions_outlined),
                       ),
                     ),

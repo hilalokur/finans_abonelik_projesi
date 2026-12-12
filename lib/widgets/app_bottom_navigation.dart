@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../theme/app_theme.dart';
+import '../l10n/text.dart';
 
 class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
@@ -13,11 +14,11 @@ class AppBottomNavigation extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   static const _items = <(String, IconData)>[
-    ('Ana Sayfa', Icons.home_rounded),
+    ('Özet', Icons.home_rounded),
     ('Abonelikler', Icons.subscriptions_rounded),
     ('Takvim', Icons.calendar_month_rounded),
     ('Analiz', Icons.analytics_rounded),
-    ('Profil', Icons.person_rounded),
+    ('Ayarlar', Icons.settings_outlined),
   ];
 
   @override
@@ -27,14 +28,14 @@ class AppBottomNavigation extends StatelessWidget {
       child: Container(
         height: 72,
         decoration: BoxDecoration(
-          color: AppColors.surfaceSolid.withValues(alpha: .94),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.primary.withValues(alpha: .52)),
+          color: AppColors.surfaceSolid.withValues(alpha: .98),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: .24),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: const Color(0x14334155),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),

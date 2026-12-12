@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../theme/app_theme.dart';
 import 'app_components.dart';
 import 'service_brand_icon.dart';
+import '../l10n/text.dart';
+import '../l10n/app_language.dart';
 
 enum ServiceCatalogCategory { all, video, music, games, shopping, other }
 
@@ -42,6 +44,7 @@ class SubscriptionServicePicker extends StatelessWidget {
     ),
     ServiceSelection(name: 'Spotify', category: ServiceCatalogCategory.music),
     ServiceSelection(name: 'Disney+', category: ServiceCatalogCategory.video),
+    ServiceSelection(name: 'HBO Max', category: ServiceCatalogCategory.video),
     ServiceSelection(
       name: 'Amazon Prime Video',
       category: ServiceCatalogCategory.video,
@@ -233,7 +236,7 @@ class _ServicePickerSheetState extends State<_ServicePickerSheet> {
             child: AppTextField(
               controller: _searchController,
               onChanged: (_) => setState(() {}),
-              hintText: 'Servis ara',
+              hintText: tr('Servis ara'),
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
             ),
@@ -345,8 +348,8 @@ class _ServicePickerSheetState extends State<_ServicePickerSheet> {
               autofocus: true,
               textCapitalization: TextCapitalization.words,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Örn. dijital servis',
+              decoration: InputDecoration(
+                hintText: tr('Örn. dijital servis'),
               ),
             ),
             const SizedBox(height: 16),

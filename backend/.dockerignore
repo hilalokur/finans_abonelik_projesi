@@ -1,0 +1,6 @@
+data/
+__pycache__/
+*.pyc
+.gizli_anahtar
+yerel_veritabani.db
+raporlar/

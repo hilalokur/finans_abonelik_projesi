@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../services/app_preferences.dart';
 import '../theme/app_theme.dart';
+import '../l10n/text.dart';
 
 class AppCard extends StatelessWidget {
   const AppCard({
@@ -30,14 +31,12 @@ class AppCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(
           radius ?? AppPreferences.instance.cornerRadius,
         ),
-        border: Border.all(
-          color: AppColors.primaryLight.withValues(alpha: .38),
-        ),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: .10),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: const Color(0x0F334155),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -68,15 +67,13 @@ class AppGradientButton extends StatelessWidget {
     width: width ?? double.infinity,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Theme.of(context).colorScheme.secondary, AppColors.primary],
-        ),
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: .30),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
+            color: AppColors.primary.withValues(alpha: .12),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -253,11 +250,15 @@ class AppEmptyState extends StatelessWidget {
     required this.title,
     this.message,
     this.icon = Icons.inbox_outlined,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String title;
   final String? message;
   final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -277,6 +278,15 @@ class AppEmptyState extends StatelessWidget {
             message!,
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.muted),
+          ),
+        ],
+        if (actionLabel != null) ...[
+          const SizedBox(height: 16),
+          AppGradientButton(
+            height: 48,
+            width: 220,
+            onPressed: onAction,
+            child: Text(actionLabel!),
           ),
         ],
       ],

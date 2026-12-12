@@ -1,5 +1,5 @@
 // ignore_for_file: curly_braces_in_flow_control_structures, deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../../services/app_preferences.dart';
 import '../../services/category_service.dart';
@@ -8,6 +8,8 @@ import '../../services/subscription_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
+import '../../l10n/text.dart';
+import '../../l10n/app_language.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -20,10 +22,32 @@ class SettingsScreen extends StatelessWidget {
       body: AppBackground(
         child: SafeArea(
           child: AnimatedBuilder(
-            animation: Listenable.merge([prefs, CurrencyService.instance]),
+            animation: Listenable.merge([prefs, CurrencyService.instance, AppLanguage.instance]),
             builder: (context, _) => ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
               children: [
+                const _Heading('Dil'),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.language_rounded),
+                    title: const Text('Uygulama dili'),
+                    subtitle: const Text('Türkçe / English'),
+                    trailing: DropdownButton<String>(
+                      value: AppLanguage.instance.code,
+                      dropdownColor: AppColors.surfaceSolid,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
+                        DropdownMenuItem(value: 'en', child: Text('English')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) AppLanguage.instance.setCode(value);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 const _Heading('Para birimi ve bildirimler'),
                 AppCard(
                   padding: EdgeInsets.zero,
@@ -169,7 +193,7 @@ class SettingsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Döviz kurları Frankfurter referans kurlarıdır; gerçek zamanlı işlem kuru değildir.',
+                        'Döviz kurları TCMB gösterge kurlarıdır (döviz satış). Kartından çekilen tutar, bankanın kendi kuruna göre biraz farklı olabilir.',
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -199,7 +223,7 @@ class SettingsScreen extends StatelessWidget {
       return service.isLoading ? 'Kurlar alınıyor…' : 'Henüz kur verisi yok';
     final dateText =
         '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
-    return 'Referans tarihi: $dateText${service.isStale ? ' · Önbellekteki eski veri' : ''}';
+    return '${service.source.isEmpty ? '' : 'Kaynak: ${service.source} · '}Referans tarihi: $dateText${service.isStale ? ' · Önbellekteki eski veri' : ''}';
   }
 
   TimeOfDay _parseTime(String value) {
@@ -518,7 +542,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
             children: [
               TextField(
                 controller: controller,
-                decoration: const InputDecoration(labelText: 'Kategori adı'),
+                decoration: InputDecoration(labelText: tr('Kategori adı')),
               ),
               const SizedBox(height: 12),
               Wrap(

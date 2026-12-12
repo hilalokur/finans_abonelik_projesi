@@ -1,122 +1,100 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
+import '../config/google_config.dart';
 import '../models/user_profile.dart';
+import 'backend_api.dart';
+import 'subscription_service.dart';
 
+/// Giriş: e-posta + şifre veya Google hesabı. Kullanıcılar SQL Server'daki
+/// Kullanicilar tablosunda tutulur; şifreler sunucuda PBKDF2 ile özetlenir.
 class AppAuthService {
-  static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  static bool _firebaseReady = false;
+  static UserProfile _profile(Map<String, dynamic> m) => UserProfile(
+    fullName: m['adSoyad'] as String? ?? 'Kullanıcı',
+    email: m['eposta'] as String? ?? '',
+  );
 
-  static Future<void> ensureInitialized() async {
-    if (_firebaseReady) {
-      return;
-    }
+  static GoogleSignIn? _google;
+  static GoogleSignIn get _googleSignIn => _google ??= GoogleSignIn(
+    scopes: const ['email', 'profile'],
+    // Web'de clientId, Android'de serverClientId (idToken almak için) gerekir.
+    clientId: kIsWeb ? googleWebClientId : null,
+    serverClientId: kIsWeb ? null : googleWebClientId,
+  );
 
-    try {
-      await Firebase.initializeApp();
-      _firebaseReady = true;
-    } catch (_) {
-      _firebaseReady = false;
-    }
-  }
+  static bool get googleConfigured => googleWebClientId.isNotEmpty;
 
   static Future<UserProfile?> currentUserProfile() async {
-    await ensureInitialized();
-    if (!_firebaseReady) return null;
-    final user = _auth.currentUser;
-    if (user == null) return null;
-    try {
-      final document = await _firestore.collection('users').doc(user.uid).get();
-      return UserProfile(
-        fullName:
-            document.data()?['fullName'] as String? ??
-            user.displayName ??
-            'Kullanıcı',
-        email: user.email ?? '',
-      );
-    } catch (_) {
-      return UserProfile(
-        fullName: user.displayName ?? 'Kullanıcı',
-        email: user.email ?? '',
-      );
-    }
+    final user = await BackendApi.instance.me();
+    return user == null ? null : _profile(user);
   }
 
   static Future<UserProfile?> signInWithEmail({
     required String email,
     required String password,
-  }) async {
-    await ensureInitialized();
-
-    if (!_firebaseReady) {
-      return UserProfile(fullName: 'Demo Kullanıcı', email: email);
-    }
-
-    try {
-      final result = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-
-      final doc = await _firestore
-          .collection('users')
-          .doc(result.user?.uid)
-          .get();
-      final data = doc.data() ?? {};
-
-      return UserProfile(
-        fullName: (data['fullName'] as String?) ?? 'Kullanıcı',
-        email: result.user?.email ?? email,
-      );
-    } on FirebaseAuthException {
-      rethrow;
-    }
-  }
+  }) async =>
+      _profile(await BackendApi.instance.login(email.trim(), password));
 
   static Future<UserProfile?> registerWithEmail({
     required String fullName,
     required String email,
     required String password,
-  }) async {
-    await ensureInitialized();
+  }) async => _profile(
+    await BackendApi.instance.register(fullName, email.trim(), password),
+  );
 
-    if (!_firebaseReady) {
-      return UserProfile(fullName: fullName, email: email);
+  /// Google hesabı seçtirir; kullanıcı vazgeçerse null döner.
+  static Future<UserProfile?> signInWithGoogle() async {
+    if (!googleConfigured) {
+      throw BackendException(
+        'Google ile giriş henüz ayarlanmadı: Google Cloud\'dan alınan istemci '
+        'kimliği lib/config/google_config.dart dosyasına girilmeli (KURULUM.md).',
+      );
     }
-
+    GoogleSignInAccount? account;
     try {
-      final result = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-
-      await _firestore.collection('users').doc(result.user?.uid).set({
-        'fullName': fullName,
-        'email': email.trim(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
-      return UserProfile(fullName: fullName, email: email.trim());
-    } on FirebaseAuthException {
-      rethrow;
+      account = await _googleSignIn.signIn();
+    } catch (e) {
+      throw BackendException('Google girişi açılamadı: $e');
     }
+    if (account == null) return null;
+    final auth = await account.authentication;
+    if (auth.idToken == null && auth.accessToken == null) {
+      throw BackendException('Google kimlik bilgisi alınamadı.');
+    }
+    return _profile(
+      await BackendApi.instance.googleLogin(
+        idToken: auth.idToken,
+        accessToken: auth.accessToken,
+        fullName: account.displayName,
+      ),
+    );
   }
 
-  static Future<void> sendPasswordResetEmail(String email) async {
-    await ensureInitialized();
-    if (!_firebaseReady) {
-      throw StateError(
-        'Demo modunda e-posta ile şifre sıfırlama kullanılamıyor.',
-      );
-    }
-    await _auth.sendPasswordResetEmail(email: email.trim());
-  }
+  /// E-postaya 6 haneli sıfırlama kodu gönderir.
+  static Future<String> sendPasswordResetEmail(String email) =>
+      BackendApi.instance.requestPasswordReset(email.trim());
+
+  /// Kod doğruysa yeni şifreyi kaydeder ve giriş yapar.
+  static Future<UserProfile> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async => _profile(
+    await BackendApi.instance.confirmPasswordReset(
+      email.trim(),
+      code.trim(),
+      newPassword,
+    ),
+  );
 
   static Future<void> signOut() async {
-    await ensureInitialized();
-    if (!_firebaseReady) return;
-    await _auth.signOut();
+    await BackendApi.instance.logout();
+    if (googleConfigured) {
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {}
+    }
+    SubscriptionService.instance.resetToDemo();
   }
 }

@@ -30,6 +30,7 @@ class ReceiptOcrService {
     'Netflix',
     'Spotify',
     'Disney+',
+    'HBO Max',
     'Exxen',
     'BluTV',
     'Gain',

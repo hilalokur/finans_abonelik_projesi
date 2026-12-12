@@ -7,6 +7,7 @@ enum AppNotificationType {
   trial,
   priceChange,
   budget,
+  usageSurvey,
 }
 
 @immutable

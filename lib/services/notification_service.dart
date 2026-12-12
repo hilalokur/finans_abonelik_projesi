@@ -4,11 +4,13 @@ import '../models/app_notification.dart';
 import '../models/subscription.dart';
 import 'app_preferences.dart';
 import 'subscription_service.dart';
+import 'usage_survey_service.dart';
 
 class NotificationService extends ChangeNotifier {
   NotificationService._() {
     SubscriptionService.instance.addListener(_refresh);
     AppPreferences.instance.addListener(_refresh);
+    UsageSurveyService.instance.addListener(_refresh);
   }
 
   static final NotificationService instance = NotificationService._();
@@ -106,8 +108,31 @@ class NotificationService extends ChangeNotifier {
             ),
           ]
         : <AppNotification>[];
-    final all =
-        [..._events, ...renewals, ...trials, ...priceAlerts, ...budgetAlerts]
+    final pendingSurvey = UsageSurveyService.instance.pendingThisMonth;
+    final now = DateTime.now();
+    final surveyAlerts = pendingSurvey.isEmpty
+        ? <AppNotification>[]
+        : [
+            AppNotification(
+              id: 'survey-${UsageSurveyService.currentMonth}',
+              title: 'Aylık kullanım anketi',
+              message:
+                  '${pendingSurvey.length} aboneliği bu ay ne kadar kullandın? Cevapla, gereksiz olanları birlikte bulalım.',
+              type: AppNotificationType.usageSurvey,
+              createdAt: DateTime(now.year, now.month),
+              isRead: _readRenewalIds.contains(
+                'survey-${UsageSurveyService.currentMonth}',
+              ),
+            ),
+          ];
+    final all = [
+      ..._events,
+      ...renewals,
+      ...trials,
+      ...priceAlerts,
+      ...budgetAlerts,
+      ...surveyAlerts,
+    ]
           ..sort((a, b) {
             if (a.type == AppNotificationType.renewal &&
                 b.type == AppNotificationType.renewal) {
@@ -149,7 +174,8 @@ class NotificationService extends ChangeNotifier {
   }
 
   void markRead(AppNotification notification) {
-    if (notification.type == AppNotificationType.renewal) {
+    if (notification.type == AppNotificationType.renewal ||
+        notification.type == AppNotificationType.usageSurvey) {
       _readRenewalIds.add(notification.id);
     } else {
       final index = _events.indexWhere((item) => item.id == notification.id);
@@ -160,7 +186,8 @@ class NotificationService extends ChangeNotifier {
 
   void markAllRead() {
     for (final notification in notifications) {
-      if (notification.type == AppNotificationType.renewal) {
+      if (notification.type == AppNotificationType.renewal ||
+        notification.type == AppNotificationType.usageSurvey) {
         _readRenewalIds.add(notification.id);
       } else {
         final index = _events.indexWhere((item) => item.id == notification.id);

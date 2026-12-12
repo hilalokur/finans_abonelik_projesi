@@ -1,0 +1,14 @@
+# Render.com "Blueprint": backend'i Docker ile ücretsiz planda yayınlar.
+services:
+  - type: web
+    name: abonelik-asistani-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /ai/saglik
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        value: 1064476990785-vacps3j1ttgpn6qf6mv76uetbru8m570.apps.googleusercontent.com
