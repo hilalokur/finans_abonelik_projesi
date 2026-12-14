@@ -11,13 +11,14 @@ Hepsi aynı biçimde işlem döndürür: date, merchant_raw, merchant, amount, c
 known_subscription, match_score, line.
 """
 import csv
+import hashlib
 import io
 import re
 from dataclasses import asdict
 from typing import Optional
 
 from . import kart, ocr
-from .textutil import match_known_merchant, match_subscription, norm_merchant
+from .textutil import gorunen_ad, match_known_merchant, match_subscription, norm_merchant
 
 MAX_PDF_PAGES = 20
 
@@ -52,13 +53,18 @@ def oku(data: bytes, filename: str = "") -> dict:
         r = ocr.extract(data)
         out = {"tur": "gorsel", "yontem": "ocr", "transactions": r["transactions"], "metin": r["text"]}
     metin = out.pop("metin", "")
+    out["kaynak_id"] = hashlib.sha256(data).hexdigest()[:16]   # aynı dosya yeniden yüklenirse tanınır
+    out["metin_var"] = bool(metin.strip())
     out["donem"] = donem_bul(metin)
     bilgi = kart.kart_bilgisi(metin, filename)
     out.update(bilgi)
     out["transactions"] = [t for t in out["transactions"] if not ozet_satiri_mi(t)]
-    for tx in out["transactions"]:
+    for sira, tx in enumerate(out["transactions"]):
         tx["card"] = bilgi["kart"]
         tx["kaynak"] = filename or "ekstre"   # kartı bulunamayan ekstreleri ayırmak için
+        tx["kaynak_id"] = out["kaynak_id"]
+        tx["sira"] = sira
+        tx["gorunen_ad"] = gorunen_ad(tx.get("merchant") or "", tx.get("merchant_raw") or "")
         if out["donem"]:
             tx["donem"] = out["donem"]           # ekstre dönemi, ör. '01.11.2026 - 30.11.2026'
     return out
@@ -102,9 +108,12 @@ def pdf_oku(data: bytes) -> dict:
     try:
         pdf = pdfplumber.open(io.BytesIO(data))
     except Exception as e:
-        raise ValueError(f"PDF açılamadı (şifreli ya da bozuk olabilir): {e}") from e
+        raise ValueError("PDF açılamadı: dosya şifreli ya da bozuk olabilir. Bankanın sitesinden "
+                         "ekstreyi yeniden indirip tekrar deneyin.") from e
     metin = ""
+    metinli_bos = 0
     with pdf:
+        toplam_sayfa = len(pdf.pages)
         pages = pdf.pages[:MAX_PDF_PAGES]
         for page in pages:
             text = page.extract_text() or ""
@@ -112,10 +121,13 @@ def pdf_oku(data: bytes) -> dict:
                 metin = text
             satirlar = [ocr.parse_line(l) for l in text.splitlines()]
             satirlar = [s for s in satirlar if s]
-            if len(satirlar) >= 2:
+            if satirlar:
+                # metin katmanından okunan satır (tek işlemli sayfa dahil) OCR'dan daha doğrudur
                 txs += [asdict(s) for s in satirlar]
                 yontem.add("pdf_metin")
                 continue
+            if text.strip():
+                metinli_bos += 1                 # metin var ama işlem satırı tanınmadı
             # metin katmanı yok / yetersiz: sayfayı görüntüye çevirip OCR
             img = page.to_image(resolution=300).original
             buf = io.BytesIO()
@@ -124,8 +136,13 @@ def pdf_oku(data: bytes) -> dict:
             txs += r["transactions"]
             metin = metin or r["text"]
             yontem.add("pdf_ocr")
-    return {"tur": "pdf", "yontem": "+".join(sorted(yontem)) or "pdf", "sayfa": len(pages),
-            "transactions": txs, "metin": metin}
+    out = {"tur": "pdf", "yontem": "+".join(sorted(yontem)) or "pdf", "sayfa": len(pages),
+           "transactions": txs, "metin": metin}
+    if toplam_sayfa > MAX_PDF_PAGES:
+        out["uyari"] = f"PDF {toplam_sayfa} sayfa; yalnızca ilk {MAX_PDF_PAGES} sayfa okundu."
+    if not txs:
+        out["asama"] = ("islem_satiri" if metinli_bos else "ocr")
+    return out
 
 
 # ---------------------------------------------------------------- CSV
@@ -187,7 +204,12 @@ def _tutar(s: str) -> Optional[float]:
     return -v if neg else v
 
 
-def _para_birimi(row: list) -> str:
+def _para_birimi(row: list, tutar_hucresi: str = "") -> str:
+    # Önce tutar hücresindeki sembol/kod ("$2.99", "€9,99", "2,99 USD")
+    t = (tutar_hucresi or "").strip().upper()
+    for k, v in _CUR.items():
+        if (len(k) == 1 and k in t) or (len(k) >= 2 and re.search(rf"(?<![A-Z]){re.escape(k)}(?![A-Z])", t)):
+            return v
     for cell in row:
         c = (cell or "").strip().upper()
         if c in _CUR:
@@ -242,7 +264,7 @@ def csv_oku(data: bytes) -> list:
         if not d or a is None or a == 0:
             continue
         desc = (r[desc_col] if desc_col is not None and desc_col < len(r) else "").strip()
-        parsed.append((d, desc, a, _para_birimi(r), delim.join(r)))
+        parsed.append((d, desc, a, _para_birimi(r, r[amount_col]), delim.join(r)))
     if not parsed:
         return []
     # Hesap hareketlerinde giderler eksi, gelirler artı yazılır: ikisi de varsa

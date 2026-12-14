@@ -35,12 +35,27 @@ class AppAuthService {
   }) async =>
       _profile(await BackendApi.instance.login(email.trim(), password));
 
-  static Future<UserProfile?> registerWithEmail({
+  /// Kayıt: hesap doğrulanmamış açılır, e-postaya kod gönderilir.
+  static Future<VerificationTicket> register({
     required String fullName,
     required String email,
     required String password,
-  }) async => _profile(
+  }) async => VerificationTicket.fromMap(
     await BackendApi.instance.register(fullName, email.trim(), password),
+  );
+
+  /// Doğrulama kodunu yeniden gönderir.
+  static Future<VerificationTicket> resendVerificationCode(String email) async =>
+      VerificationTicket.fromMap(
+        await BackendApi.instance.resendVerificationCode(email.trim()),
+      );
+
+  /// Kod doğruysa hesabı etkinleştirir ve giriş yapar.
+  static Future<UserProfile> verifyEmail({
+    required String email,
+    required String code,
+  }) async => _profile(
+    await BackendApi.instance.verifyEmail(email.trim(), code.trim()),
   );
 
   /// Google hesabı seçtirir; kullanıcı vazgeçerse null döner.
@@ -88,6 +103,18 @@ class AppAuthService {
     ),
   );
 
+  /// E-posta değişikliği: mevcut şifreyle onaylanır, YENİ adrese kod gider.
+  static Future<VerificationTicket> requestEmailChange({
+    required String newEmail,
+    required String password,
+  }) async => VerificationTicket.fromMap(
+    await BackendApi.instance.requestEmailChange(newEmail.trim(), password),
+  );
+
+  /// Kod doğruysa e-posta değişir. Abonelikler ve tüm kayıtlar aynı hesapta kalır.
+  static Future<UserProfile> confirmEmailChange(String code) async =>
+      _profile(await BackendApi.instance.confirmEmailChange(code.trim()));
+
   static Future<void> signOut() async {
     await BackendApi.instance.logout();
     if (googleConfigured) {
@@ -97,4 +124,29 @@ class AppAuthService {
     }
     SubscriptionService.instance.resetToDemo();
   }
+}
+
+/// Gönderilen doğrulama kodunun bilgileri (sunucudan gelir).
+class VerificationTicket {
+  const VerificationTicket({
+    required this.email,
+    required this.delivery,
+    required this.validSeconds,
+    required this.resendSeconds,
+  });
+
+  factory VerificationTicket.fromMap(Map<String, dynamic> m) =>
+      VerificationTicket(
+        email: (m['eposta'] ?? m['yeniEposta']) as String? ?? '',
+        delivery: m['gonderim'] as String? ?? 'eposta',
+        validSeconds: (m['gecerlilikSaniye'] as num?)?.toInt() ?? 300,
+        resendSeconds: (m['tekrarSaniye'] as num?)?.toInt() ?? 60,
+      );
+
+  final String email;
+
+  /// 'eposta' ya da (yalnızca geliştirme modunda) 'konsol'.
+  final String delivery;
+  final int validSeconds;
+  final int resendSeconds;
 }

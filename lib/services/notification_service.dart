@@ -5,6 +5,7 @@ import '../models/subscription.dart';
 import 'app_preferences.dart';
 import 'subscription_service.dart';
 import 'usage_survey_service.dart';
+import '../utils/format.dart';
 
 class NotificationService extends ChangeNotifier {
   NotificationService._() {
@@ -42,8 +43,8 @@ class NotificationService extends ChangeNotifier {
             id: id,
             title: 'Yaklaşan ödeme: ${item.name}',
             message: days == 0
-                ? 'Ödeme bugün yenileniyor · ${item.amount.toStringAsFixed(2)} ${item.currency}'
-                : '$days gün içinde yenileniyor · ${item.amount.toStringAsFixed(2)} ${item.currency}',
+                ? 'Ödeme bugün yenileniyor · ${formatMoney(item.amount, item.currency)}'
+                : '$days gün içinde yenileniyor · ${formatMoney(item.amount, item.currency)}',
             type: AppNotificationType.renewal,
             createdAt: item.nextBillingDate,
             subscriptionId: item.id,
@@ -85,7 +86,7 @@ class NotificationService extends ChangeNotifier {
               id: 'price-${item.id}-${change.changedAt.toIso8601String()}',
               title: 'Fiyat değişikliği: ${item.name}',
               message:
-                  '${change.oldAmount.toStringAsFixed(2)} → ${change.newAmount.toStringAsFixed(2)} ${change.currency}',
+                  '${formatMoney(change.oldAmount, change.currency)} → ${formatMoney(change.newAmount, change.currency)}',
               type: AppNotificationType.priceChange,
               createdAt: change.changedAt,
               subscriptionId: item.id,
@@ -102,7 +103,7 @@ class NotificationService extends ChangeNotifier {
               id: 'budget-${DateTime.now().year}-${DateTime.now().month}',
               title: 'Aylık bütçe uyarısı',
               message:
-                  'Harcama ${spent.toStringAsFixed(2)} ${preferences.currency}; bütçenin ${(spent / budget * 100).round()}% seviyesinde.',
+                  'Harcama ${formatMoney(spent, preferences.currency)}; bütçenin ${(spent / budget * 100).round()}% seviyesinde.',
               type: AppNotificationType.budget,
               createdAt: DateTime.now(),
             ),
@@ -161,7 +162,7 @@ class NotificationService extends ChangeNotifier {
       id: 'paid-${item.id}-${DateTime.now().microsecondsSinceEpoch}',
       title: 'Ödeme tamamlandı',
       message:
-          '${item.name} için ${item.amount.toStringAsFixed(2)} ${item.currency} ödendi olarak işaretlendi.',
+          '${item.name} için ${formatMoney(item.amount, item.currency)} ödendi olarak işaretlendi.',
       type: AppNotificationType.paymentCompleted,
       createdAt: DateTime.now(),
       subscriptionId: item.id,

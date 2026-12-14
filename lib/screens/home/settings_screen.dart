@@ -10,6 +10,7 @@ import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
+import '../../utils/format.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -45,6 +46,44 @@ class SettingsScreen extends StatelessWidget {
                         if (value != null) AppLanguage.instance.setCode(value);
                       },
                     ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const _Heading('Yazı boyutu'),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Uygulamadaki yazıları büyüt. Cihazının kendi yazı büyütme ayarı da korunur.',
+                        style: AppText.bodyMuted,
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          for (final entry in AppPreferences.textScaleLabels.entries)
+                            ChoiceChip(
+                              label: Text(
+                                entry.value,
+                                style: TextStyle(
+                                  fontSize: 16 *
+                                      (AppPreferences.textScaleOptions[entry.key] ?? 1),
+                                  fontWeight: FontWeight.w700,
+                                  color: prefs.textScale == entry.key
+                                      ? AppColors.onPrimary
+                                      : AppColors.text,
+                                ),
+                              ),
+                              selected: prefs.textScale == entry.key,
+                              showCheckmark: false,
+                              selectedColor: AppColors.primary,
+                              onSelected: (_) => prefs.setTextScale(entry.key),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -165,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
                         subtitle: Text(
                           prefs.monthlyBudget == null
                               ? 'Belirlenmedi'
-                              : '${prefs.monthlyBudget!.toStringAsFixed(2)} ${prefs.currency}',
+                              : formatMoney(prefs.monthlyBudget!, prefs.currency),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => _editBudget(context),
@@ -202,7 +241,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Aylık bütçe kullanımı: ${SubscriptionService.instance.monthlyTotalInCurrency(prefs.currency).toStringAsFixed(2)} ${prefs.currency}',
+                        '${tr('Aylık bütçe kullanımı')}: ${formatMoney(SubscriptionService.instance.monthlyTotalInCurrency(prefs.currency), prefs.currency)}',
                         style: const TextStyle(color: AppColors.muted),
                       ),
                     ],
@@ -328,10 +367,10 @@ class AppearanceCustomizationScreen extends StatelessWidget {
     ('solid', 'Sade koyu mor'),
   ];
   static const accents = <(String, Color, String)>[
-    ('lavender', Color(0xFFC4B5FD), 'Lavanta'),
-    ('violet', Color(0xFFA78BFA), 'Menekşe'),
-    ('pinkLavender', Color(0xFFE9D5FF), 'Açık lavanta'),
-    ('silver', Color(0xFFD1D5DB), 'Gümüş'),
+    ('lavender', Color(0xFF8B5CF6), 'Lavanta'),
+    ('violet', Color(0xFF7C3AED), 'Menekşe'),
+    ('pinkLavender', Color(0xFFA855F7), 'Orkide'),
+    ('silver', Color(0xFF64748B), 'Gri'),
   ];
 
   @override
@@ -369,7 +408,7 @@ class AppearanceCustomizationScreen extends StatelessWidget {
                         'Mor galaksi arka planı sabit olarak uygulanır.',
                         style: TextStyle(
                           color: AppColors.muted,
-                          fontSize: 12.5,
+                          fontSize: 15,
                         ),
                       ),
                     ],
@@ -444,10 +483,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-    ),
+    child: Text(text, style: AppText.sectionTitle.copyWith(fontSize: 21)),
   );
 }
 

@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../l10n/app_language.dart';
 import '../models/subscription.dart';
 import 'subscription_service.dart';
+import '../utils/format.dart';
 
 /// Telefona (Android/iOS) bildirim gönderir. Uygulama kapalıyken de çalışır:
 /// - ödeme gününden 1 gün önce ve ödeme günü sabahı,
@@ -101,7 +102,7 @@ class PushNotificationService {
     );
     for (final s in subs) {
       final d = s.nextBillingDate;
-      final amount = '${s.amount.toStringAsFixed(2)} ${_currency(s)}';
+      final amount = formatMoney(s.amount, _currency(s));
       final en = AppLanguage.instance.isEnglish;
       await _schedule(
         _id(s, 1),

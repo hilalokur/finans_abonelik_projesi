@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:finans_abonelik_projesi/screens/auth/splash_screen.dart';
 import 'package:finans_abonelik_projesi/services/currency_service.dart';
@@ -11,10 +12,12 @@ import 'package:finans_abonelik_projesi/l10n/app_language.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppPreferences.instance.loadLastAccent();
+  await AppPreferences.instance.loadTextScale();
   await AppLanguage.instance.load();
   unawaited(() async {
     await CurrencyService.instance.loadCache();
     await CurrencyService.instance.refreshRates();
+    CurrencyService.instance.startAutoRefresh();
   }());
   runApp(const SubtrackApp());
 }
@@ -28,15 +31,34 @@ class SubtrackApp extends StatelessWidget {
     builder: (context, _) {
       final accent = AppPreferences.instance.accentColor;
       return MaterialApp(
-        title: tr('Abonelik ve Finans Takip Sistemi'),
+        title: tr('Akıllı Abonelik ve Finans Asistanı'),
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkThemeWith(
           accent,
           animationsEnabled: AppPreferences.instance.animations,
         ),
-        builder: (context, child) => LanguageScope(
-          child: _AccentRebuilder(child: child ?? const SizedBox.shrink()),
-        ),
+        builder: (context, child) {
+          // Cihazın yazı büyütme ayarı korunur, uygulamadaki Normal / Büyük /
+          // Çok Büyük seçimiyle çarpılır (en fazla %200).
+          final media = MediaQuery.of(context);
+          final system = media.textScaler.scale(16) / 16;
+          final scale = (system * AppPreferences.instance.textScaleFactor)
+              .clamp(0.85, 2.0)
+              .toDouble();
+          return MediaQuery(
+            data: media.copyWith(textScaler: TextScaler.linear(scale)),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.dark.copyWith(
+                statusBarColor: Colors.transparent,
+              ),
+              child: LanguageScope(
+                child: _AccentRebuilder(
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          );
+        },
         home: const SplashScreen(),
       );
     },

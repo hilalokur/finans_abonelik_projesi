@@ -8,7 +8,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(20),
     this.margin,
     this.radius,
   });
@@ -24,19 +24,19 @@ class AppCard extends StatelessWidget {
     builder: (context, _) => Container(
       margin: margin,
       padding: AppPreferences.instance.compactCards
-          ? const EdgeInsets.all(13)
+          ? const EdgeInsets.all(14)
           : padding,
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(
-          radius ?? AppPreferences.instance.cornerRadius,
+          radius ?? 18,
         ),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: const Color(0x0F334155),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF2E1065).withValues(alpha: .06),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -51,7 +51,7 @@ class AppGradientButton extends StatelessWidget {
     required this.onPressed,
     required this.child,
     this.isLoading = false,
-    this.height = 54,
+    this.height = 56,
     this.width,
   });
 
@@ -67,13 +67,15 @@ class AppGradientButton extends StatelessWidget {
     width: width ?? double.infinity,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          colors: [AppColors.secondary, AppColors.primary],
+        ),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: .12),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: AppColors.primary.withValues(alpha: .30),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
@@ -82,11 +84,12 @@ class AppGradientButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           disabledBackgroundColor: Colors.transparent,
-          foregroundColor: AppColors.text,
-          disabledForegroundColor: AppColors.text.withValues(alpha: .72),
+          foregroundColor: AppColors.onPrimary,
+          disabledForegroundColor: AppColors.onPrimary.withValues(alpha: .72),
           shadowColor: Colors.transparent,
+          textStyle: AppText.button,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: isLoading
@@ -95,7 +98,7 @@ class AppGradientButton extends StatelessWidget {
                 height: 22,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: AppColors.text,
+                  color: AppColors.onPrimary,
                 ),
               )
             : child,
@@ -109,7 +112,7 @@ class AppSecondaryButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.child,
-    this.height = 50,
+    this.height = 54,
   });
 
   final VoidCallback? onPressed;
@@ -124,9 +127,9 @@ class AppSecondaryButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.lavender,
-        side: BorderSide(color: AppColors.primaryLight.withValues(alpha: .6)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        foregroundColor: AppColors.primary,
+        side: BorderSide(color: AppColors.primary.withValues(alpha: .45)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: child,
     ),
@@ -145,14 +148,14 @@ class AppGradientFab extends StatelessWidget {
     tooltip: tooltip,
     elevation: 0,
     backgroundColor: Colors.transparent,
-    foregroundColor: AppColors.text,
+    foregroundColor: AppColors.onPrimary,
     child: Container(
       width: 56,
       height: 56,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [AppColors.primaryLight, AppColors.primary],
+        gradient: const LinearGradient(
+          colors: [AppColors.secondary, AppColors.primary],
         ),
         boxShadow: [
           BoxShadow(
@@ -222,20 +225,34 @@ class AppSectionHeader extends StatelessWidget {
     required this.title,
     this.actionLabel,
     this.onAction,
+    this.subtitle,
   });
 
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// Başlığın altında kısa açıklama (ör. "3 dosya · 2 okundu").
+  final String? subtitle;
+
   @override
   Widget build(BuildContext context) => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Expanded(
-        child: Text(
-          title,
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(title, style: AppText.sectionTitle),
+            ),
+            if (subtitle != null)
+              Text(
+                subtitle!,
+                style: AppText.body.copyWith(color: AppColors.muted),
+              ),
+          ],
         ),
       ),
       if (actionLabel != null)
@@ -250,44 +267,23 @@ class AppEmptyState extends StatelessWidget {
     required this.title,
     this.message,
     this.icon = Icons.inbox_outlined,
-    this.actionLabel,
-    this.onAction,
   });
 
   final String title;
   final String? message;
   final IconData icon;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => AppCard(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 34, color: AppColors.primaryLight),
-        const SizedBox(height: 10),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+        Icon(icon, size: 44, color: AppColors.primary),
+        const SizedBox(height: 12),
+        Text(title, textAlign: TextAlign.center, style: AppText.cardTitle),
         if (message != null) ...[
           const SizedBox(height: 6),
-          Text(
-            message!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted),
-          ),
-        ],
-        if (actionLabel != null) ...[
-          const SizedBox(height: 16),
-          AppGradientButton(
-            height: 48,
-            width: 220,
-            onPressed: onAction,
-            child: Text(actionLabel!),
-          ),
+          Text(message!, textAlign: TextAlign.center, style: AppText.bodyMuted),
         ],
       ],
     ),
@@ -313,7 +309,7 @@ class AppLoadingIndicator extends StatelessWidget {
       ),
       if (label != null) ...[
         const SizedBox(height: 10),
-        Text(label!, style: const TextStyle(color: AppColors.muted)),
+        Text(label!, style: AppText.bodyMuted),
       ],
     ],
   );
@@ -346,3 +342,217 @@ Future<bool> showAppConfirmationDialog({
       ),
     ) ??
     false;
+
+
+/// Sayfa içeriğini geniş ekranlarda ortalar ve en fazla [maxWidth] genişlikte tutar.
+/// Web/masaüstünde kartların ekran boyunca uzamasını engeller.
+class AppPage extends StatelessWidget {
+  const AppPage({super.key, required this.child, this.maxWidth = 1280});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
+}
+
+/// Genişliğe göre sütun sayısı: telefonda 1, tablette 2, bilgisayarda 2–3 (veya [max]).
+int responsiveColumns(double width, {int max = 3, double minItemWidth = 340}) {
+  final cols = (width / minItemWidth).floor();
+  return cols.clamp(1, max);
+}
+
+/// Çocukları eşit genişlikte sütunlara yerleştiren basit, taşmayan ızgara.
+/// GridView'den farkı: satır yüksekliği içeriğe göre belirlenir (yazı büyütülünce kesilmez).
+class AppResponsiveGrid extends StatelessWidget {
+  const AppResponsiveGrid({
+    super.key,
+    required this.children,
+    this.maxColumns = 3,
+    this.minItemWidth = 340,
+    this.spacing = 14,
+  });
+
+  final List<Widget> children;
+  final int maxColumns;
+  final double minItemWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final cols = responsiveColumns(
+        constraints.maxWidth,
+        max: maxColumns,
+        minItemWidth: minItemWidth,
+      );
+      final itemWidth =
+          (constraints.maxWidth - spacing * (cols - 1)) / cols;
+      return Wrap(
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [
+          for (final child in children)
+            SizedBox(width: itemWidth, child: child),
+        ],
+      );
+    },
+  );
+}
+
+/// Finansal özet kartı: etiket, büyük tutar ve isteğe bağlı alt bilgi.
+/// [highlight] true ise kontrollü mor geçişli "ana" kart olarak çizilir.
+class AppStatCard extends StatelessWidget {
+  const AppStatCard({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.subtitle,
+    this.highlight = false,
+    this.onTap,
+    this.valueStyle,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? subtitle;
+  final bool highlight;
+  final VoidCallback? onTap;
+  final TextStyle? valueStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = highlight ? AppColors.onPrimary : AppColors.text;
+    final sub = highlight ? const Color(0xF2FFFFFF) : AppColors.muted;
+    final content = Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: highlight
+                      ? Colors.white.withValues(alpha: .18)
+                      : AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: highlight ? AppColors.onPrimary : AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: sub,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: (valueStyle ?? AppText.heroAmount).copyWith(color: fg),
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(subtitle!, style: TextStyle(fontSize: 15, color: sub)),
+          ],
+        ],
+      ),
+    );
+    return Semantics(
+      container: true,
+      label: '$label: $value',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: highlight ? AppColors.heroGradient : null,
+              color: highlight ? null : AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: highlight ? null : Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: (highlight
+                          ? AppColors.primary
+                          : const Color(0xFF2E1065))
+                      .withValues(alpha: highlight ? .28 : .06),
+                  blurRadius: highlight ? 22 : 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: content,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Durum etiketi: rengin yanında mutlaka yazı da gösterir (yalnız renge güvenmez).
+class AppStatusChip extends StatelessWidget {
+  const AppStatusChip({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.background,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final Color background;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(9),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ],
+    ),
+  );
+}

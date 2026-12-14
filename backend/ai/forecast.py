@@ -21,11 +21,15 @@ def monthly_totals(txs, rates=None, only_recurring_merchants=None):
             continue
         cur = t.get("currency", "TRY")
         r = 1.0
-        if cur != "TRY":
+        if cur not in ("TRY", "TL"):
+            # Kur yoksa döviz tutarı TL sayılmaz (2,99 USD -> 2,99 TL gibi yanlış toplam oluşmasın)
+            r = None
             if rates and _ym(t["date"]) in rates:
-                r = rates[_ym(t["date"])].get(cur, 1.0)
+                r = rates[_ym(t["date"])].get(cur)
             elif rates:
-                r = rates.get(cur, 1.0)
+                r = rates.get(cur)
+            if not isinstance(r, (int, float)) or r <= 0:
+                continue
         tot[_ym(t["date"])] += float(t["amount"]) * r
     months = sorted(tot)
     if not months:
@@ -193,7 +197,10 @@ def schedule_projection(subs, months, rates=None):
     end = _date(end_y, end_m, calendar.monthrange(end_y, end_m)[1])
     for s in subs:
         cur = s.get("currency", "TRY")
-        r = 1.0 if cur == "TRY" else float((rates or {}).get(cur, 1.0))
+        r = 1.0 if cur in ("TRY", "TL") else (rates or {}).get(cur)
+        if not isinstance(r, (int, float)) or r <= 0:
+            continue                      # kur yok: yanlış TL tutarı üretme
+        r = float(r)
         amount = float(s["last_amount"]) * r
         d = _date.fromisoformat(s["last_date"])
         period = s.get("period")

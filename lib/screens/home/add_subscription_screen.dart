@@ -12,6 +12,7 @@ import '../../widgets/app_components.dart';
 import '../../widgets/subscription_service_picker.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
+import '../../utils/format.dart';
 
 class AddSubscriptionScreen extends StatefulWidget {
   const AddSubscriptionScreen({
@@ -123,7 +124,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
         }
         if (r.amount != null && r.amount! > 0) {
           _amountController.text = r.amount!.toStringAsFixed(2);
-          found.add('${r.amount!.toStringAsFixed(2)} ${r.currency}');
+          found.add(formatMoney(r.amount!, r.currency));
         }
         _currency = r.currency;
         final d = r.transactionDate;
@@ -243,20 +244,6 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
               key: _formKey,
               child: ListView(
                 children: [
-                  const Text(
-                    'Aboneliği ekle',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Servisi, ücretini ve yenileme tarihini gir.',
-                    style: TextStyle(color: AppColors.muted, height: 1.4),
-                  ),
-                  const SizedBox(height: 18),
                   _ScanCard(
                     busy: _scanning,
                     onCamera: () => _scanFromPhoto(camera: true),
@@ -266,8 +253,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   const Text(
                     'Servis',
                     style: TextStyle(
-                      color: Color(0xFFB8B2CC),
-                      fontSize: 13,
+                      color: AppColors.muted,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -302,23 +289,30 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                     controller: _nameController,
                     decoration: InputDecoration(
                       labelText: tr('Abonelik adı'),
-                      hintText: 'Örn. Netflix',
-                      helperText: 'Aboneliği tanıyacağın kısa bir ad',
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ad gerekli'
                         : null,
                   ),
                   const SizedBox(height: 16),
+                  // Tutar alanı: büyük ve belirgin.
                   TextFormField(
                     controller: _amountController,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.text,
+                    ),
                     decoration: InputDecoration(
                       labelText: tr('Abonelik ücreti'),
-                      hintText: 'Örn. 149,99',
-                      helperText: 'Bir ödeme dönemindeki toplam tutarı gir',
+                      prefixIcon: const Icon(Icons.payments_outlined, size: 28),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 22,
+                      ),
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Ücret gerekli'
@@ -409,7 +403,9 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _billingCycle,
-                    decoration: InputDecoration(labelText: tr('Ödeme dönemi')),
+                    decoration: InputDecoration(
+                      labelText: tr('Ödeme dönemi'),
+                    ),
                     items: ['Aylık', 'Yıllık', 'Haftalık']
                         .map(
                           (value) => DropdownMenuItem(
@@ -464,6 +460,7 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
   };
 }
 
+
 /// Formun üstünde: fotoğraf çek / galeriden seç ile otomatik doldurma.
 class _ScanCard extends StatelessWidget {
   const _ScanCard({
@@ -502,7 +499,7 @@ class _ScanCard extends StatelessWidget {
         const SizedBox(height: 4),
         const Text(
           'Ödeme belgesinin fotoğrafını çek; servis, tutar ve tarih OCR ile okunur.',
-          style: TextStyle(color: AppColors.muted, fontSize: 12),
+          style: TextStyle(color: AppColors.muted, fontSize: 14.5),
         ),
         const SizedBox(height: 10),
         Row(

@@ -11,10 +11,10 @@ class AppPreferences extends ChangeNotifier {
 
   /// Seçilebilir vurgu renkleri. Varsayılan: lavanta.
   static const accentColors = <String, Color>{
-    'lavender': Color(0xFFC4B5FD),
-    'violet': Color(0xFFA78BFA),
-    'pinkLavender': Color(0xFFE9D5FF),
-    'silver': Color(0xFFD1D5DB),
+    'lavender': Color(0xFF8B5CF6),
+    'violet': Color(0xFF7C3AED),
+    'pinkLavender': Color(0xFFA855F7),
+    'silver': Color(0xFF64748B),
   };
   static const _defaultAccent = 'lavender';
   static const _lastAccentKey = 'subtrack.lastAccent';
@@ -31,9 +31,47 @@ class AppPreferences extends ChangeNotifier {
     'yearly': 'Yıllık toplam harcama',
     'active': 'Aktif abonelik sayısı',
     'upcoming': 'Yaklaşan ödemeler',
-    'charts': 'Harcama grafikleri',
-    'recent': 'Son eklenen abonelikler',
+    'charts': 'Harcama grafikleri (artık Analiz sekmesinde)',
+    'recent': 'Aktif abonelikler listesi',
   };
+
+  /// Yazı boyutu seçenekleri (cihazın kendi yazı büyütme ayarıyla çarpılır).
+  static const textScaleOptions = <String, double>{
+    'normal': 1.0,
+    'large': 1.15,
+    'xlarge': 1.3,
+  };
+  static const textScaleLabels = <String, String>{
+    'normal': 'Normal',
+    'large': 'Büyük',
+    'xlarge': 'Çok Büyük',
+  };
+  static const _textScaleKey = 'subtrack.textScale';
+  String _textScale = 'normal';
+  String get textScale => _textScale;
+  double get textScaleFactor => textScaleOptions[_textScale] ?? 1.0;
+
+  /// Yazı boyutu cihaz genelinde saklanır (giriş ekranında da geçerli olsun diye).
+  Future<void> loadTextScale() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getString(_textScaleKey);
+      if (value != null && textScaleOptions.containsKey(value)) {
+        _textScale = value;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setTextScale(String value) async {
+    if (!textScaleOptions.containsKey(value) || value == _textScale) return;
+    _textScale = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_textScaleKey, value);
+    } catch (_) {}
+  }
 
   String _currency = 'TRY';
   bool _notificationsEnabled = true;
@@ -93,6 +131,35 @@ class AppPreferences extends ChangeNotifier {
 
   String _validAccent(String? value) =>
       accentColors.containsKey(value) ? value! : _defaultAccent;
+
+  /// E-posta değişince bu cihazdaki kullanıcıya ait yerel kayıtları
+  /// (ayarlar, ödeme kayıtları, anket, kategoriler, ekstreler) yeni adrese taşır.
+  Future<void> migrateUserData(String oldEmail, String newEmail) async {
+    final oldKey = oldEmail.trim().toLowerCase();
+    final newKey = newEmail.trim().toLowerCase();
+    if (oldKey.isEmpty || newKey.isEmpty || oldKey == newKey) return;
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().toList()) {
+      if (!key.startsWith('subtrack.') || !key.endsWith('.$oldKey')) continue;
+      final target = '${key.substring(0, key.length - oldKey.length)}$newKey';
+      if (prefs.containsKey(target)) continue;
+      final value = prefs.get(key);
+      if (value is String) {
+        await prefs.setString(target, value);
+      } else if (value is bool) {
+        await prefs.setBool(target, value);
+      } else if (value is int) {
+        await prefs.setInt(target, value);
+      } else if (value is double) {
+        await prefs.setDouble(target, value);
+      } else if (value is List) {
+        await prefs.setStringList(target, value.map((e) => '$e').toList());
+      } else {
+        continue;
+      }
+      await prefs.remove(key);
+    }
+  }
 
   Future<void> initializeForUser(String identifier) async {
     _userKey = identifier.trim().toLowerCase().isEmpty

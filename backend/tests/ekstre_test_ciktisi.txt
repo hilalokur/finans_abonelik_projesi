@@ -1,0 +1,66 @@
+== 1) Kur bulunamazsa (sunucu çevrimdışı): yanlış TL tutarı gösterilmemeli
+OK   iCloud satırı okundu
+OK   tutar 2.99 (299 ya da 2 değil)  [2.99]
+OK   para birimi USD olarak saklandı
+OK   kur yok -> tl_karsilik boş (None)
+OK   özet: USD TL toplamına katılmadı, 'cevrilemeyen' içinde  [{'USD': 2.99}]
+OK   iCloud tek ödemeyle aday abonelik (onay bekler)  [iCloud]
+OK   aday abonelikte TL karşılığı boş (kur yok)
+
+== 2) TL ekstre
+OK   4 işlem  [4]
+OK   toplam 6.711,46 TL  [6711.46]
+OK   5.231,48 doğru okundu
+OK   Netflix ve Spotify aday  [['Netflix', 'Spotify']]
+OK   abonelik + diğer = toplam
+OK   dosya durumu 'okundu'
+
+== 3) USD ekstre (tek satırlık sayfa) + TEST kuru
+OK   PDF metin katmanından okundu (OCR'a düşmedi)  [pdf_metin]
+OK   TL karşılığı = 2.99 x 42.00 = 125.58  [125.58]
+OK   abonelik kartı: orijinal 2.99 USD, TL 125.58, kur 42.0, kur tarihi
+
+== 4) Karışık para birimi ve yazım biçimleri
+OK   CHATGPT: 20.0 USD  [[(20.0, 'USD')]]
+OK   ADOBE: 9.99 EUR  [[(9.99, 'EUR')]]
+OK   MICROSOFT: 9.99 EUR  [[(9.99, 'EUR')]]
+OK   GOOGLE: 2.99 USD  [[(2.99, 'USD')]]
+OK   SPOTIFY: 5.99 GBP  [[(5.99, 'GBP')]]
+OK   $2.99 -> 2.99 USD
+OK   '2,99 USD 102,45 TL' -> 2.99 USD (banka TL karşılığı 102.45 ayrıca saklandı)  [(2.99, 'USD', 102.45)]
+OK   yalnız 'APPLE.COM/BILL' iCloud diye GÖSTERİLMİYOR  [Apple Servisleri]
+OK   para birimleri ayrı toplandı (karıştırılmadı)  [{'USD': 28.97, 'EUR': 19.98, 'GBP': 5.99, 'TRY': 1199.99}]
+OK   toplam TL = TL + dövizler x kur = 3731.19  [3731.19]
+OK   abonelik adayları: iCloud, ChatGPT, Adobe, Microsoft 365, Google One, Spotify  [['Adobe Creative Cloud', 'ChatGPT Plus', 'Google One', 'Microsoft 365', 'Spotify', 'iCloud']]
+OK   MIGROS abonelik sayılmadı
+
+== 5) Ay adıyla yazılmış tarih (05 Ara 2025)
+OK   2 işlem, tarih 2025-12-05  [[('2025-12-05', 2.99, 'USD'), ('2025-12-07', 185.0, 'TRY')]]
+
+== 6) Fotoğraf ekstre (OCR)
+OK   OCR ile okundu
+OK   OCR: iCloud 2.99 USD  [[('APPLE.COM/BILL ICLOUD+', 2.99, 'USD'), ('MIGROS ISTANBUL', 1150.0, 'TRY'), ('NETFLIX.COM', 229.99, 'TRY')]]
+OK   OCR: 1.150,00 TL
+
+== 7) CSV ($ ve € sembolleri)
+OK   $2.99 -> 2.99 USD, €9,99 -> 9.99 EUR  [[(2.99, 'USD'), (9.99, 'EUR'), (1150.0, 'TRY')]]
+
+== 8) Bozuk ve işlemsiz dosya: sessiz boş sonuç yok
+OK   3 dosyanın her biri için ayrı sonuç
+OK   bozuk PDF: okunamadi + mesaj  [PDF açılamadı: dosya şifreli ya da bozuk olabilir. Bankanın sitesinden ekstreyi yeniden indirip tekrar deneyin.]
+OK   işlemsiz PDF: islem_yok + aşama 'islem_satiri'  [Dosyadaki metin okundu ama tarih ve tutar içeren işlem satırı tanınmadı (satır biçimi desteklenmiyor olabilir).]
+OK   okunabilen dosyanın işlemleri yine de geldi
+
+== 9) Aynı ekstre tekrar yükleniyor
+OK   aynı yüklemede iki kez: işlemler bir kez sayıldı  [4]
+OK   ikinci kopya 'ayni_dosya' olarak bildirildi
+OK   ayrı zamanda tekrar yükleme (uygulamadaki birleştirme): 4 işlem, 1 ekstre  [(4, 4)]
+OK   abonelik sayısı çiftlenmedi
+
+== 10) Birden çok ekstre (Kasım + Aralık)
+OK   3 ekstre analiz edildi  [3]
+OK   iCloud iki ayda görüldü (2 ödeme, aylık)  [(2, 'aylık')]
+OK   Netflix iki ayda görüldü
+OK   gelecek ay tahmini dövizli iCloud'u TL'ye çevirerek içeriyor  [[{'month': '2026-01', 'total': 455.56}]]
+
+SONUÇ: tüm kontroller geçti

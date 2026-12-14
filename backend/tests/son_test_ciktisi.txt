@@ -1,0 +1,68 @@
+1) .env yükleme: 4 değişken | SMTP_PASS = 'dogru sifre'
+2) Göç: eski kullanıcı -> 1 (1 = doğrulanmış)
+   eski kullanıcı girişi: OK -> {'kullanici': {'id': 1, 'adSoyad': 'Eski Kullanici', 'eposta': 'eski@ornek.com', 'epostaDogrulandi': True}}
+3) Biçim denetimi
+   'ezgi@': HATA 400 -> Geçerli bir e-posta adresi girin.
+   'ezgi@gmail': HATA 400 -> Geçerli bir e-posta adresi girin.
+   'ezgi..y@gmail.com': HATA 400 -> Geçerli bir e-posta adresi girin.
+   'ezgi @gmail.com': HATA 400 -> Geçerli bir e-posta adresi girin.
+   'x@mailinator.com': HATA 400 -> Geçici e-posta adresleri kabul edilmiyor; kullandığın gerçek adresini gir.
+   'a@b.c': HATA 400 -> Geçerli bir e-posta adresi girin.
+4) Kayıt + e-posta
+   kayıt: OK -> {'durum': 'dogrulama_gerekli', 'eposta': 'ezgi@ornek.com', 'gonderim': 'eposta', 'gecerlilikSaniye': 300, 'tekrarSaniye': 60}
+   gelen konu: =?utf-8?q?Ak=C4=B1ll=C4=B1_Abonelik_ve_Finans_Asistan=C4=B1?= -
+ E-posta =?utf-8?q?do=C4=9Frulama?= kodun | kod 6 hane: True
+   veritabanı: doğrulandı = 0 | kod açık metin mi? False | özet uzunluğu: 64
+   geçerlilik: 299 sn (~300 olmalı)
+   doğrulamadan giriş: HATA 403 -> E-posta adresin henüz doğrulanmadı. E-postana gelen kodu girerek hesabını etkinleştir.
+   aynı adresle yeniden kayıt (60 sn dolmadan): HATA 429 -> Yeni kodu 60 saniye sonra isteyebilirsin.
+   ad değişmedi mi? Ezgi Yazıcı
+   hemen tekrar kod iste: HATA 429 -> Yeni kodu 60 saniye sonra isteyebilirsin.
+5) Hatalı denemeler
+   yanlış kod 1: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 4
+   yanlış kod 2: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 3
+   yanlış kod 3: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 2
+   yanlış kod 4: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 1
+   DOĞRU kod ama 5. denemeden önce: OK -> {'kullanici': {'id': 2, 'adSoyad': 'Ezgi Yazıcı', 'eposta': 'ezgi@ornek.com', 'epostaDogrulandi': True}}
+   (doğru kod 5. denemede kabul edildi; şimdi baştan 5 hatayı deneyelim)
+6) 5 hatalı deneme sınırı (yeni hesap)
+   kayıt: OK -> {'durum': 'dogrulama_gerekli', 'eposta': 'ali@ornek.com', 'gonderim': 'eposta', 'gecerlilikSaniye': 300, 'tekrarSaniye': 60}
+   yanlış 1: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 4
+   yanlış 2: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 3
+   yanlış 3: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 2
+   yanlış 4: HATA 400 -> Kod hatalı. Kalan deneme hakkın: 1
+   yanlış 5: HATA 429 -> Kod 5 kez hatalı girildi. Güvenliğin için kod iptal edildi; yeni kod iste.
+   artık doğru kod da geçmemeli: HATA 400 -> Geçerli bir doğrulama kodu yok. Yeni kod iste.
+7) 60 sn sonra yeni kod (zaman ileri alınarak)
+   yeni kod iste: OK -> {'durum': 'dogrulama_gerekli', 'eposta': 'ali@ornek.com', 'gonderim': 'eposta', 'gecerlilikSaniye': 300, 'tekrarSaniye': 60}
+   ESKİ kod (geçersiz olmalı): HATA 400 -> Kod hatalı. Kalan deneme hakkın: 4
+8) Süre dolması (5 dk + 1 sn)
+   süresi dolmuş kod: HATA 400 -> Kodun süresi doldu. Yeni kod iste.
+9) Tek kullanımlık + giriş
+   ezgi giriş (doğrulandıktan sonra): OK -> {'kullanici': {'id': 2, 'adSoyad': 'Ezgi Yazıcı', 'eposta': 'ezgi@ornek.com', 'epostaDogrulandi': True}}
+   aynı kodu tekrar kullan: HATA 409 -> Bu e-posta adresi zaten doğrulanmış. Giriş yapabilirsin.
+   doğrulanmış adrese yeniden kayıt: HATA 409 -> Bu e-posta ile kayıtlı bir hesap zaten var.
+   /ben (doğrulanmamış ali): OK -> {'sonuc': 'None (oturum yok)'}
+10) Google
+   email_verified yok: HATA 401 -> Google bu e-posta adresini doğrulanmış olarak bildirmedi. Doğrulanmış bir Google hesabıyla dene.
+   email_verified=false: HATA 401 -> Google bu e-posta adresini doğrulanmış olarak bildirmedi. Doğrulanmış bir Google hesabıyla dene.
+   yeni Google kullanıcısı: OK -> {'kullanici': {'id': 4, 'adSoyad': 'G Kisi', 'eposta': 'g@gmail.com', 'epostaDogrulandi': True}}
+   Google için e-posta gönderildi mi? False | doğrulandı = 1
+   Ali (doğrulanmamış) Google ile giriş: OK -> {'kullanici': {'id': 3, 'adSoyad': 'Ali', 'eposta': 'ali@ornek.com', 'epostaDogrulandi': True}}
+   ali doğrulandı = 1 | eski şifresi iptal: google
+   ali eski şifreyle giriş: HATA 401 -> E-posta veya şifre hatalı.
+11) E-posta gönderim hataları
+Alıcı reddedildi reddet@ornek.com: {'reddet@ornek.com': (550, b'5.1.1 boyle bir kullanici yok')}
+   alıcı reddedildi: HATA 400 -> Bu e-posta adresine gönderim yapılamadı. Adresi kontrol edip tekrar dene.
+   reddedilen adres için hesap oluştu mu? False
+SMTP giriş hatası: (535, b'kotu')
+   yanlış SMTP şifresi: HATA 503 -> E-posta sunucusu giriş bilgilerini kabul etmedi (SMTP kullanıcı adı veya uygulama şifresi hatalı). Lütfen uygulama yöneticisine bildir.
+SMTP sunucusuna bağlanılamadı (127.0.0.1:1/duz): ConnectionRefusedError(111, 'Connection refused')
+   sunucu kapalı: HATA 503 -> E-posta sunucusuna bağlanılamadı. İnternet bağlantısını kontrol edip tekrar dene.
+SMTP_USER / SMTP_PASS tanımlı değil (.env dosyasını kontrol edin).
+   SMTP ayarı yok: HATA 503 -> E-posta gönderilemiyor: sunucuda e-posta ayarları yapılmamış. Lütfen uygulama yöneticisine bildir.
+12) Şifre sıfırlama hâlâ çalışıyor mu
+   sıfırlama kodu: OK -> {'durum': 'ok', 'gonderim': 'eposta'}
+   konu: =?utf-8?q?Ak=C4=B1ll=C4=B1_Abonelik_ve_Finans_Asistan=C4=B1_-_?=
+ =?utf-8?b?xZ5pZnJlIHPEsWbEsXJsYW1h?= kodun
+   yeni şifre: OK -> {'kullanici': {'id': 1, 'adSoyad': 'Eski Kullanici', 'eposta': 'eski@ornek.com', 'epostaDogrulandi': True}}

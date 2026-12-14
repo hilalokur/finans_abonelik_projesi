@@ -13,6 +13,7 @@ import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
+import '../../utils/format.dart';
 
 class SubscriptionDetailScreen extends StatefulWidget {
   const SubscriptionDetailScreen({super.key, required this.subscription});
@@ -225,7 +226,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      '${_item.amount.toStringAsFixed(2)} ${_item.currency}',
+                      formatMoney(_item.amount, _item.currency),
                       style: const TextStyle(
                         fontSize: 29,
                         fontWeight: FontWeight.w800,
@@ -247,11 +248,11 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                                 ) ==
                                 null
                             ? 'Dönüştürülmüş tutar için kur bulunamadı.'
-                            : 'Yaklaşık ${CurrencyService.instance.convert(_item.amount, from: _item.currency, to: AppPreferences.instance.currency)!.toStringAsFixed(2)} ${AppPreferences.instance.currency} · referans kuru',
+                            : '${tr('Yaklaşık')} ${formatMoney(CurrencyService.instance.convert(_item.amount, from: _item.currency, to: AppPreferences.instance.currency)!, AppPreferences.instance.currency)} · ${tr('referans kuru')}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.muted,
-                          fontSize: 12,
+                          fontSize: 14.5,
                         ),
                       ),
                       if (CurrencyService.instance.rateDate != null)
@@ -259,7 +260,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                           'Kur: ${CurrencyService.instance.sourceLabel.isEmpty ? '' : '${CurrencyService.instance.sourceLabel} · '}${_formatDate(CurrencyService.instance.rateDate!)}${CurrencyService.instance.isStale ? ' · eski önbellek' : ''}',
                           style: const TextStyle(
                             color: AppColors.muted,
-                            fontSize: 11,
+                            fontSize: 14,
                           ),
                         ),
                     ],
@@ -287,7 +288,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                     _DetailRow(
                       label: 'Tahmini toplam ödeme',
                       value:
-                          '${paidEstimate.toStringAsFixed(2)} ${_item.currency}',
+                          formatMoney(paidEstimate, _item.currency),
                     ),
                     if (_item.trialEndDate != null)
                       _DetailRow(
@@ -298,7 +299,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                       _DetailRow(
                         label: 'Son fiyat değişikliği',
                         value:
-                            '${_item.priceChanges.last.oldAmount.toStringAsFixed(2)} → ${_item.priceChanges.last.newAmount.toStringAsFixed(2)} ${_item.priceChanges.last.currency}',
+                            '${formatMoney(_item.priceChanges.last.oldAmount, _item.priceChanges.last.currency)} → ${formatMoney(_item.priceChanges.last.newAmount, _item.priceChanges.last.currency)}',
                       ),
                   ],
                 ),
@@ -313,11 +314,9 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(
-                            '${payment.originalAmount.toStringAsFixed(2)} ${payment.originalCurrency}',
+                            formatMoney(payment.originalAmount, payment.originalCurrency),
                           ),
-                          subtitle: Text(
-                            '${_formatDate(payment.paidAt)}${payment.convertedAmount == null ? '' : ' · ${payment.convertedAmount!.toStringAsFixed(2)} ${payment.displayCurrency}'}',
-                          ),
+                          subtitle: Text(_paymentSubtitle(payment)),
                           trailing: payment.exchangeRateUsed == null
                               ? null
                               : const Icon(
@@ -357,6 +356,15 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// Ödeme satırının alt yazısı: tarih ve (varsa) çevrilmiş tutar.
+  String _paymentSubtitle(PaymentRecord payment) {
+    final date = _formatDate(payment.paidAt);
+    final converted = payment.convertedAmount;
+    final currency = payment.displayCurrency;
+    if (converted == null || currency == null) return date;
+    return '$date · ${formatMoney(converted, currency)}';
   }
 
   String _formatDate(DateTime date) =>

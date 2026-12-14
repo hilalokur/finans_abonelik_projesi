@@ -25,7 +25,30 @@ VARSAYILAN_BAGLANTI = (
     "DATABASE=FinansAbonelikDB;"
     "Trusted_Connection=yes;"
 )
-BAGLANTI = os.environ.get("DB_CONNECTION_STRING", VARSAYILAN_BAGLANTI)
+BAGLANTI = os.environ.get("DB_CONNECTION_STRING", VARSAYILAN_BAGLANTI).strip().strip('"\'')
+
+
+def _surucuyu_uyarla(baglanti: str) -> str:
+    """Bağlantı cümlesindeki ODBC sürücüsü bilgisayarda yoksa kurulu olan SQL Server
+    sürücüsüne geçer (ör. yalnızca 'ODBC Driver 18' kuruluysa). Sürücü 18 varsayılan olarak
+    şifreli bağlanır; yerel SQL Express'in kendi imzalı sertifikası için
+    TrustServerCertificate=yes eklenir (yoksa 08001 'certificate chain' hatası alınır)."""
+    if pyodbc is None:
+        return baglanti
+    m = re.search(r"DRIVER=\{([^}]*)\}", baglanti, re.I)
+    try:
+        kurulu = [d for d in pyodbc.drivers() if "SQL Server" in d]
+    except Exception:
+        return baglanti
+    if m and m.group(1) not in kurulu and kurulu:
+        odbc = [d for d in kurulu if re.search(r"ODBC Driver \d+", d)]
+        yeni = max(odbc, key=lambda d: int(re.search(r"\d+", d).group())) if odbc else kurulu[0]
+        _log.warning("ODBC sürücüsü '%s' kurulu değil, '%s' kullanılıyor.", m.group(1), yeni)
+        baglanti = baglanti.replace(m.group(0), "DRIVER={" + yeni + "}")
+        m = re.search(r"DRIVER=\{([^}]*)\}", baglanti, re.I)
+    if m and "18" in m.group(1) and not re.search(r"TrustServerCertificate", baglanti, re.I):
+        baglanti = baglanti.rstrip(";") + ";TrustServerCertificate=yes;"
+    return baglanti
 
 TABLOLAR = [
     """
@@ -76,6 +99,40 @@ TABLOLAR = [
         Deneme INT NOT NULL DEFAULT 0,
         OlusturmaTarihi NVARCHAR(30) NOT NULL
     )
+    """,
+    # --- E-posta doğrulama alanları (sql/eposta_dogrulama.sql ile aynı) -------------
+    # Mevcut kullanıcılar bu özellikten önce kayıt olduğu için doğrulanmış (1) sayılır;
+    # yeni kayıtlar INSERT'te açıkça 0 ile eklenir.
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'EpostaDogrulandi') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD EpostaDogrulandi BIT NOT NULL
+        CONSTRAINT DF_Kullanicilar_EpostaDogrulandi DEFAULT 1 WITH VALUES
+    """,
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'EpostaDogrulamaTarihi') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD EpostaDogrulamaTarihi DATETIME2 NULL
+    """,
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'DogrulamaKodOzeti') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD DogrulamaKodOzeti NVARCHAR(100) NULL
+    """,
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'DogrulamaSonGecerlilik') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD DogrulamaSonGecerlilik NVARCHAR(30) NULL
+    """,
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'DogrulamaDeneme') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD DogrulamaDeneme INT NOT NULL
+        CONSTRAINT DF_Kullanicilar_DogrulamaDeneme DEFAULT 0 WITH VALUES
+    """,
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'DogrulamaSonGonderim') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD DogrulamaSonGonderim NVARCHAR(30) NULL
+    """,
+    # E-posta değişikliği: onay bekleyen yeni adres (kod bu adrese gider)
+    """
+    IF COL_LENGTH('dbo.Kullanicilar', 'YeniEposta') IS NULL
+    ALTER TABLE dbo.Kullanicilar ADD YeniEposta NVARCHAR(200) NULL
     """,
 ]
 
@@ -138,12 +195,33 @@ def mod() -> str | None:
     return _mod
 
 
+SQLITE_DOGRULAMA_ALANLARI = [
+    # (sütun, tanım) — mevcut kullanıcılar doğrulanmış (1) sayılır
+    ("EpostaDogrulandi", "INTEGER NOT NULL DEFAULT 1"),
+    ("EpostaDogrulamaTarihi", "TEXT"),
+    ("DogrulamaKodOzeti", "TEXT"),
+    ("DogrulamaSonGecerlilik", "TEXT"),
+    ("DogrulamaDeneme", "INTEGER NOT NULL DEFAULT 0"),
+    ("DogrulamaSonGonderim", "TEXT"),
+    ("YeniEposta", "TEXT"),          # e-posta değişikliğinde onay bekleyen yeni adres
+]
+
+
+def _sqlite_goc(con):
+    """Eski SQLite dosyalarına e-posta doğrulama sütunlarını ekler (veri kaybı olmaz)."""
+    mevcut = {r[1] for r in con.execute("PRAGMA table_info(Kullanicilar)")}
+    for sutun, tanim in SQLITE_DOGRULAMA_ALANLARI:
+        if sutun not in mevcut:
+            con.execute(f"ALTER TABLE Kullanicilar ADD COLUMN {sutun} {tanim}")
+
+
 def _sqlite_baglan():
     global _mod
     con = sqlite3.connect(SQLITE_YOLU, timeout=10)
     con.execute("PRAGMA foreign_keys = ON")
     if _mod != "sqlite":
         con.executescript(SQLITE_TABLOLAR)
+        _sqlite_goc(con)
         con.commit()
         _mod = "sqlite"
     return con
@@ -180,12 +258,23 @@ def _mssql_baglan():
             "pyodbc kurulu değil. 'pip install pyodbc' çalıştırın ve "
             "ODBC Driver 17 for SQL Server'ın kurulu olduğundan emin olun."
         )
+    global BAGLANTI
+    BAGLANTI = _surucuyu_uyarla(BAGLANTI)
     if not _hazir:
         _veritabanini_olustur()
     try:
         con = pyodbc.connect(BAGLANTI, timeout=5)
     except pyodbc.Error as e:
-        raise VeritabaniHatasi(f"SQL Server'a bağlanılamadı: {e}") from e
+        kod = e.args[0] if e.args else ""
+        ipucu = {
+            "08001": "SQL Server örneğine ulaşılamadı: sunucu/örnek adı (SERVER=), SQL Server hizmetinin "
+                     "çalıştığı, SQL Server Browser hizmeti ve TCP/IP ayarı kontrol edilmeli. "
+                     "Tanı için: python tools/db_kontrol.py",
+            "IM002": "ODBC sürücüsü bulunamadı. 'ODBC Driver 17/18 for SQL Server' kurulmalı.",
+            "28000": "Oturum açma reddedildi (Windows kimlik doğrulaması ya da kullanıcı/şifre).",
+            "HYT00": "Bağlantı zaman aşımına uğradı.",
+        }.get(str(kod), "Tanı için: python tools/db_kontrol.py")
+        raise VeritabaniHatasi(f"SQL Server'a bağlanılamadı [{kod}]: {ipucu}") from e
     if not _hazir:
         cur = con.cursor()
         for ddl in TABLOLAR:

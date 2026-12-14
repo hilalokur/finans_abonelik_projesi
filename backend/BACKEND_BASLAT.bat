@@ -13,6 +13,13 @@ if not exist "main.py" (
   exit /b
 )
 echo Backend klasoru: %CD%
+rem E-posta (SMTP) ayarlari .env dosyasindan okunur (gizli; GitHub'a yuklenmez)
+if exist ".env" (
+  echo Ayar dosyasi bulundu: .env
+) else (
+  echo UYARI: .env dosyasi yok. Kayit dogrulama e-postalari gonderilemez.
+  echo        .env.ornek dosyasini .env adiyla kopyalayip SMTP bilgilerini doldurun.
+)
 set "PY=py"
 where py >nul 2>&1 || set "PY=python"
 %PY% -c "import uvicorn, fastapi, multipart, cv2, pytesseract, pdfplumber, numpy, requests" >nul 2>&1

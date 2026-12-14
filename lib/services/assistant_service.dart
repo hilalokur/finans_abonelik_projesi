@@ -1,4 +1,5 @@
 import '../l10n/app_language.dart';
+import '../utils/format.dart';
 import '../models/subscription.dart';
 import 'app_preferences.dart';
 import 'currency_service.dart';
@@ -23,10 +24,11 @@ class AssistantService {
   static final AssistantService instance = AssistantService._();
 
   static const defaultSuggestions = [
-    'Bu ay ne kadar ödüyorum?',
-    'Hangi aboneliği iptal etmeliyim?',
-    'Yaklaşan ödemeler',
+    'Bu ay ne kadar harcadım?',
+    'Yaklaşan ödemelerim neler?',
     'En pahalı aboneliğim hangisi?',
+    'Nasıl tasarruf edebilirim?',
+    'Gelecek ay ne kadar ödeyeceğim?',
   ];
 
   AssistantReply get welcome => const AssistantReply(
@@ -61,7 +63,7 @@ class AssistantService {
   String get _cur => AppPreferences.instance.currency;
 
   String _money(double v, [String? currency]) =>
-      '${v.toStringAsFixed(2)} ${currency ?? _cur}';
+      formatMoney(v, currency ?? _cur);
 
   double _monthlyIn(SubscriptionModel s) {
     final m = SubscriptionService.instance.monthlyEquivalent(s);
@@ -138,6 +140,9 @@ class AssistantService {
         action: AssistantAction.addSubscription,
       );
     }
+    if (_has(q, ['gelecek ay', 'onumuzdeki ay', 'sonraki ay', 'next month', 'coming month'])) {
+      return _nextMonth();
+    }
     if (_has(q, ['en pahali', 'en cok', 'en yuksek', 'en fazla', 'most expensive', 'highest', 'priciest'])) {
       return _ranked(expensiveFirst: true);
     }
@@ -196,6 +201,30 @@ class AssistantService {
       'yaklaşan ödemeler, en pahalı abonelik, iptal önerisi, bütçe durumu, '
       'döviz kuru ya da bir aboneliğin adı (ör. "Netflix ne kadar?").',
       suggestions: defaultSuggestions,
+    );
+  }
+
+  /// Gelecek ay ödenecek tutar: aktif aboneliklerin bugünkü fiyatları ve ödeme
+  /// periyotlarına göre o aya düşen ödemelerin toplamı (Analiz ekranındaki
+  /// projeksiyonla aynı hesap; kesin tutar değildir).
+  AssistantReply _nextMonth() {
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month + 1);
+    final total = SubscriptionService.instance.projectedTotalInMonth(month, _cur);
+    final name = _en
+        ? const ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+            'August', 'September', 'October', 'November', 'December'][month.month - 1]
+        : const ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
+            'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'][month.month - 1];
+    return AssistantReply(
+      _en
+          ? 'In $name ${month.year} you are expected to pay about ${_money(total)} for '
+                'your ${_active.length} active subscriptions. This is an estimate based on '
+                'current prices and billing cycles, not an exact amount.'
+          : '$name ${month.year} ayında ${_active.length} aktif aboneliğin için yaklaşık '
+                '${_money(total)} ödemen bekleniyor. Bu, bugünkü fiyatlar ve ödeme '
+                'periyotlarına göre yapılmış bir tahmindir; kesin tutar değildir.',
+      suggestions: const ['Yaklaşan ödemelerim neler?', 'Nasıl tasarruf edebilirim?'],
     );
   }
 
@@ -318,7 +347,7 @@ class AssistantService {
     if (s.priceChanges.isNotEmpty) {
       final c = s.priceChanges.last;
       buf.write(
-        '${_en ? ' Last price change' : ' Son fiyat değişikliği'}: ${c.oldAmount.toStringAsFixed(2)} → ${c.newAmount.toStringAsFixed(2)} ${c.currency}.',
+        '${_en ? ' Last price change' : ' Son fiyat değişikliği'}: ${formatMoney(c.oldAmount, c.currency)} → ${formatMoney(c.newAmount, c.currency)}.',
       );
     }
     final history = UsageSurveyService.instance.history(s.id);
@@ -410,8 +439,8 @@ class AssistantService {
     }
     final foreign = _active.where((s) => CurrencyService.normalizeCurrency(s.currency) != 'TRY');
     return AssistantReply(
-      '${_en ? 'Reference rate' : 'Referans kur'} (${CurrencyService.instance.sourceLabel.isEmpty ? '-' : CurrencyService.instance.sourceLabel}): ${usd == null ? '' : '1 USD = ${usd.toStringAsFixed(2)} TL'}'
-      '${eur == null ? '' : ', 1 EUR = ${eur.toStringAsFixed(2)} TL'}.'
+      '${_en ? 'Reference rate' : 'Referans kur'} (${CurrencyService.instance.sourceLabel.isEmpty ? '-' : CurrencyService.instance.sourceLabel}): ${usd == null ? '' : '1 USD = ${formatRate(usd)} TL'}'
+      '${eur == null ? '' : ', 1 EUR = ${formatRate(eur)} TL'}.'
       '${foreign.isEmpty ? '' : _en ? ' Your foreign-currency subscriptions (${foreign.map((s) => s.name).join(', ')}) get more expensive as the rate rises.' : ' Dövizli aboneliklerin (${foreign.map((s) => s.name).join(', ')}) kur arttıkça pahalanır.'}',
     );
   }

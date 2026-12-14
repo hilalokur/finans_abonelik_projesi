@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../../models/user_profile.dart';
 import '../../services/app_preferences.dart';
@@ -10,14 +11,20 @@ import '../../widgets/app_bottom_navigation.dart';
 import '../../widgets/app_components.dart';
 import 'add_subscription_screen.dart';
 import 'analysis_screen.dart';
-import 'assistant_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
-import 'settings_screen.dart';
+import 'profile_screen.dart';
 import 'subscriptions_screen.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
 
+/// Uygulamanın ana iskeleti.
+///
+/// Her sekmenin KENDİ gezinme yığını (Navigator) vardır: bir sekmede açılan
+/// detay, ekleme, ayarlar vb. sayfalar o sekmenin içinde açılır, böylece alt
+/// menü her sayfada görünür kalır ve sekmeler arasında geçiş hiç kesilmez.
+/// Başka sekmeye geçip geri dönünce kalınan sayfa korunur; aynı sekmeye
+/// tekrar dokunmak o sekmenin ilk sayfasına döner.
 class HomeScreen extends StatefulWidget {
   final UserProfile user;
 
@@ -29,6 +36,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
+  final _navigatorKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
 
   @override
   void initState() {
@@ -54,50 +62,110 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final pages = <Widget>[
-      DashboardScreen(
-        user: widget.user,
-        onAddSubscription: _openAddSubscription,
-        onShowSubscriptions: () => setState(() => _selectedIndex = 1),
-      ),
-      const SubscriptionsScreen(),
-      const CalendarScreen(),
-      const AnalysisScreen(),
-      const SettingsScreen(),
-    ];
+  NavigatorState? get _currentNavigator =>
+      _navigatorKeys[_selectedIndex].currentState;
 
-    return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: pages),
-      floatingActionButton: _selectedIndex == 1
-          ? AppGradientFab(
-              onPressed: _openAddSubscription,
-              tooltip: tr('Abonelik ekle'),
-            )
-          : _selectedIndex == 0
-          ? FloatingActionButton.extended(
-              heroTag: 'assistant',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AssistantScreen()),
-              ),
-              icon: const Icon(Icons.smart_toy_outlined),
-              label: const Text('Asistan'),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: AppBottomNavigation(
-        currentIndex: _selectedIndex,
-        onSelect: (index) => setState(() => _selectedIndex = index),
-      ),
-    );
+  void _selectTab(int index) {
+    if (index == _selectedIndex) {
+      // Aynı sekmeye tekrar dokunuldu: o sekmenin ilk sayfasına dön.
+      _currentNavigator?.popUntil((route) => route.isFirst);
+      return;
+    }
+    setState(() => _selectedIndex = index);
   }
 
+  /// Android geri tuşu: önce açık sekmedeki sayfayı kapat, sonra Ana Sayfa'ya
+  /// dön, Ana Sayfa'daysa uygulamadan çık.
+  void _handleBack() {
+    final nav = _currentNavigator;
+    if (nav != null && nav.canPop()) {
+      nav.pop();
+    } else if (_selectedIndex != 0) {
+      setState(() => _selectedIndex = 0);
+    } else {
+      SystemNavigator.pop();
+    }
+  }
+
+  void _pushAddSubscription() => _navigatorKeys[1].currentState?.push(
+    MaterialPageRoute(builder: (_) => const AddSubscriptionScreen()),
+  );
+
+  /// Ana Sayfa'daki "Abonelik Ekle": Abonelikler sekmesine geçip ekleme
+  /// sayfasını orada açar (alt menü görünür kalır).
   void _openAddSubscription() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const AddSubscriptionScreen()),
-    );
+    setState(() => _selectedIndex = 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pushAddSubscription());
   }
+
+  Widget _tabRoot(int index) => switch (index) {
+    0 => DashboardScreen(
+      user: widget.user,
+      onAddSubscription: _openAddSubscription,
+      onShowSubscriptions: () => _selectTab(1),
+    ),
+    1 => Stack(
+      children: [
+        const Positioned.fill(child: SubscriptionsScreen()),
+        Positioned(
+          right: 18,
+          bottom: 18,
+          child: AppGradientFab(
+            onPressed: _pushAddSubscription,
+            tooltip: tr('Abonelik ekle'),
+          ),
+        ),
+      ],
+    ),
+    2 => const CalendarScreen(),
+    3 => const AnalysisScreen(),
+    _ => ProfileScreen(user: widget.user),
+  };
+
+  Widget _tabNavigator(int index) => Navigator(
+    key: _navigatorKeys[index],
+    onGenerateRoute: (settings) => MaterialPageRoute(
+      settings: settings,
+      builder: (_) => _tabRoot(index),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _handleBack();
+    },
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        // Bilgisayar/geniş tablet: yan menü; telefon: alt menü.
+        final wide = constraints.maxWidth >= 1000;
+        final pages = IndexedStack(
+          index: _selectedIndex,
+          children: List.generate(5, _tabNavigator),
+        );
+        if (wide) {
+          return Scaffold(
+            body: Row(
+              children: [
+                AppSideNavigation(
+                  currentIndex: _selectedIndex,
+                  onSelect: _selectTab,
+                ),
+                const VerticalDivider(width: 1, thickness: 1),
+                Expanded(child: AppPage(child: pages)),
+              ],
+            ),
+          );
+        }
+        return Scaffold(
+          body: AppPage(child: pages),
+          bottomNavigationBar: AppBottomNavigation(
+            currentIndex: _selectedIndex,
+            onSelect: _selectTab,
+          ),
+        );
+      },
+    ),
+  );
 }

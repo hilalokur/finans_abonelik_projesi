@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart' hide Text;
 
 import '../../models/subscription.dart';
+import '../../services/app_preferences.dart';
 import '../../services/subscription_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/format.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
 import 'subscription_detail_screen.dart';
-import 'add_subscription_screen.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
+import '../../widgets/foreign_amount_note.dart';
 
 enum _SubscriptionFilter { all, active, upcoming, cancelled }
 
@@ -110,117 +112,124 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   Widget build(BuildContext context) => AppBackground(
     child: SafeArea(
       child: AnimatedBuilder(
-        animation: service,
+        animation: Listenable.merge([
+          service,
+          AppPreferences.instance,
+          AppLanguage.instance,
+        ]),
         builder: (context, _) {
           final items = _filtered(service.subscriptions);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
-                child: Text(
-                  'Aboneliklerim',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  'Bütün yenilemelerini tek yerden yönet.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 14),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-                child: AppTextField(
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _query = value),
-                  hintText: tr('Abonelik ara'),
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                ),
-              ),
-              SizedBox(
-                height: 42,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  children: _SubscriptionFilter.values.map((filter) {
-                    final selected = _filter == filter;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(_filterLabel(filter)),
-                        selected: selected,
-                        onSelected: (_) => setState(() => _filter = filter),
-                        selectedColor: AppColors.primaryLight.withValues(
-                          alpha: .3,
-                        ),
-                        backgroundColor: AppColors.surfaceSolid,
-                        side: BorderSide(
-                          color: AppColors.primaryLight.withValues(
-                            alpha: selected ? .8 : .35,
-                          ),
-                        ),
-                        showCheckmark: false,
-                        labelStyle: TextStyle(
-                          color: selected
-                              ? AppColors.lavender
-                              : AppColors.muted,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                        shape: const StadiumBorder(),
+          final currency = AppPreferences.instance.currency;
+          final missing = service.hasMissingRatesFor(currency);
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                sliver: SliverList.list(
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: const Text('Aboneliklerim', style: AppText.pageTitle),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${service.activeCount} ${tr('aktif abonelik')} · ${service.subscriptions.length} ${tr('toplam')}',
+                      style: AppText.bodyMuted,
+                    ),
+                    const SizedBox(height: 16),
+                    AppStatCard(
+                      highlight: true,
+                      icon: Icons.account_balance_wallet_rounded,
+                      label: tr('Toplam aylık abonelik gideri'),
+                      value: missing
+                          ? '—'
+                          : formatMoney(
+                              service.monthlyTotalInCurrency(currency),
+                              currency,
+                            ),
+                      subtitle: tr('Yalnızca aktif abonelikler'),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      style: AppText.body.copyWith(fontSize: 17),
+                      decoration: InputDecoration(
+                        hintText: tr('Abonelik ara (ör. Netflix)'),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 26),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: tr('Aramayı temizle'),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded),
+                              ),
                       ),
-                    );
-                  }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _SubscriptionFilter.values.map((filter) {
+                        final selected = _filter == filter;
+                        return ChoiceChip(
+                          label: Text(_filterLabel(filter)),
+                          selected: selected,
+                          onSelected: (_) => setState(() => _filter = filter),
+                          selectedColor: AppColors.primary,
+                          backgroundColor: AppColors.surface,
+                          side: BorderSide(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.border,
+                          ),
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            fontSize: 16,
+                            color: selected
+                                ? AppColors.onPrimary
+                                : AppColors.text,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                          ),
+                          shape: const StadiumBorder(),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: items.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: AppEmptyState(
-                            title: service.subscriptions.isEmpty
-                                ? 'Henüz abonelik eklenmemiş'
-                                : 'Bu filtrede abonelik bulunamadı.',
-                            message: service.subscriptions.isEmpty
-                                ? 'İlk aboneliğini ekleyerek takibe başlayabilirsin.'
-                                : null,
-                            icon: Icons.subscriptions_outlined,
-                            actionLabel: service.subscriptions.isEmpty
-                                ? 'İlk Aboneliğini Ekle'
-                                : null,
-                            onAction: service.subscriptions.isEmpty
-                                ? () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const AddSubscriptionScreen(),
-                                    ),
-                                  )
-                                : null,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) =>
-                            _subscriptionCard(items[index]),
-                      ),
-              ),
+              if (items.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.all(20),
+                  sliver: SliverToBoxAdapter(
+                    child: AppEmptyState(
+                      title: service.subscriptions.isEmpty
+                          ? 'Henüz abonelik eklenmemiş.'
+                          : 'Bu filtrede abonelik bulunamadı.',
+                      message: service.subscriptions.isEmpty
+                          ? 'Sağ alttaki + düğmesiyle ya da ekstre yükleyerek ekleyebilirsin.'
+                          : null,
+                      icon: Icons.subscriptions_outlined,
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                  sliver: SliverToBoxAdapter(
+                    child: AppResponsiveGrid(
+                      maxColumns: 3,
+                      minItemWidth: 380,
+                      children: [for (final i in items) _subscriptionCard(i)],
+                    ),
+                  ),
+                ),
             ],
           );
         },
@@ -228,103 +237,195 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     ),
   );
 
-  Widget _subscriptionCard(SubscriptionModel item) => AppCard(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: EdgeInsets.zero,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(22),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SubscriptionDetailScreen(subscription: item),
-        ),
+  ({String label, Color color, Color bg, IconData icon}) _status(
+    SubscriptionModel item,
+  ) {
+    if (!item.isActive) {
+      return (
+        label: 'İptal edildi',
+        color: AppColors.muted,
+        bg: const Color(0xFFEDEBF2),
+        icon: Icons.cancel_outlined,
+      );
+    }
+    final days = item.nextBillingDate.difference(DateTime.now()).inDays;
+    if (days >= 0 && days <= 7) {
+      return (
+        label: 'Ödeme yaklaşıyor',
+        color: AppColors.warning,
+        bg: AppColors.warningBg,
+        icon: Icons.schedule_rounded,
+      );
+    }
+    return (
+      label: 'Aktif',
+      color: AppColors.success,
+      bg: AppColors.successBg,
+      icon: Icons.check_circle_outline_rounded,
+    );
+  }
+
+  /// Son 90 günde zam geldiyse tutar kırmızı görünür.
+  bool _hasRecentIncrease(SubscriptionModel item) {
+    if (item.priceChanges.isEmpty) return false;
+    final c = item.priceChanges.last;
+    return c.newAmount > c.oldAmount &&
+        DateTime.now().difference(c.changedAt).inDays <= 90;
+  }
+
+  /// Son 90 gündeki fiyat değişikliği: "Zam: 349,99 TL → 449,99 TL (+%29)".
+  /// Değişiklik yoksa ya da eskiyse null.
+  Widget? _priceChangeLine(SubscriptionModel item) {
+    if (item.priceChanges.isEmpty) return null;
+    final c = item.priceChanges.last;
+    if (c.newAmount == c.oldAmount ||
+        DateTime.now().difference(c.changedAt).inDays > 90) {
+      return null;
+    }
+    final up = c.newAmount > c.oldAmount;
+    final pct = c.oldAmount > 0
+        ? ((c.newAmount - c.oldAmount) / c.oldAmount * 100).abs()
+        : null;
+    final color = up ? AppColors.danger : AppColors.success;
+    final text =
+        '${up ? tr('Zam') : tr('İndirim')}: ${formatMoney(c.oldAmount, c.currency)} → '
+        '${formatMoney(c.newAmount, c.currency)}'
+        '${pct == null ? '' : ' (${up ? '+' : '-'}%${pct.round()})'}';
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: up ? AppColors.dangerBg : AppColors.successBg,
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            ServiceBrandIcon(serviceName: item.name, size: 48),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+            size: 18,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _subscriptionCard(SubscriptionModel item) {
+    final status = _status(item);
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SubscriptionDetailScreen(subscription: item),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  ServiceBrandIcon(
+                    serviceName: item.name,
+                    size: 52,
+                    category: item.category.label,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${item.category.label} · ${item.billingCycle}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    '${item.nextBillingDate.day.toString().padLeft(2, '0')}.${item.nextBillingDate.month.toString().padLeft(2, '0')}.${item.nextBillingDate.year} · ${item.isActive ? 'Aktif' : 'İptal'}',
-                    style: TextStyle(
-                      color: item.isActive
-                          ? AppColors.primaryLight
-                          : AppColors.muted,
-                      fontSize: 11,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.itemName.copyWith(fontSize: 19),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr(item.category.label)} · ${tr(item.billingCycle)}',
+                          style: AppText.caption,
+                        ),
+                        const SizedBox(height: 8),
+                        AppStatusChip(
+                          label: status.label,
+                          color: status.color,
+                          background: status.bg,
+                          icon: status.icon,
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 5),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${item.amount.toStringAsFixed(2)} ${item.currency}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          formatMoney(item.amount, item.currency),
+                          style: AppText.amount.copyWith(
+                            fontSize: 23,
+                            color: _hasRecentIncrease(item)
+                                ? AppColors.danger
+                                : AppColors.text,
+                          ),
+                        ),
+                        if (_priceChangeLine(item) != null) _priceChangeLine(item)!,
+                        ForeignAmountNote(amount: item.amount, currency: item.currency),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr('Sonraki ödeme')}: ${formatLongDate(item.nextBillingDate)}',
+                          style: AppText.body.copyWith(color: AppColors.text),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _editAmount(item),
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        color: AppColors.primaryLight,
-                        size: 20,
-                      ),
-                      tooltip: tr('Ücreti düzenle'),
+                  IconButton(
+                    tooltip: tr('Ücreti düzenle'),
+                    onPressed: () => _editAmount(item),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.primary,
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _delete(item),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.lavender,
-                        size: 20,
-                      ),
-                      tooltip: tr('Sil'),
+                  ),
+                  IconButton(
+                    tooltip: tr('Sil'),
+                    onPressed: () => _delete(item),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.danger,
                     ),
-                  ],
-                ),
-              ],
-            ),
-          ],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   String _filterLabel(_SubscriptionFilter filter) => switch (filter) {
     _SubscriptionFilter.all => 'Tümü',

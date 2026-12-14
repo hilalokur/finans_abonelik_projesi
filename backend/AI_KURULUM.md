@@ -102,3 +102,27 @@ sonra backend'i başlatmadan önce (PowerShell):
 
 Bu ayar yapılmazsa e-posta gönderilmez; kod demo için backend penceresine yazılır
 (`[ŞİFRE SIFIRLAMA] ... için kod: 123456`).
+
+### Kayıtta e-posta doğrulaması (OTP)
+
+Uydurma ya da erişilemeyen e-postalarla hesap açılamaz:
+
+1. `POST /hesap/kayit` (`adSoyad`, `eposta`, `sifre`): e-posta biçimi sunucuda denetlenir,
+   aynı adresle ikinci hesap açılamaz. Hesap **doğrulanmamış** (`EpostaDogrulandi = 0`)
+   olarak oluşturulur ve adrese 6 haneli kod gönderilir. Oturum anahtarı verilmez.
+2. `POST /hesap/dogrulama/onayla` (`eposta`, `kod`): kod doğruysa hesap etkinleşir ve oturum açılır.
+3. `POST /hesap/dogrulama/gonder` (`eposta`): yeni kod (en erken 60 saniyede bir).
+
+Kurallar: kod 5 dakika geçerli, tek kullanımlık, en fazla 5 hatalı deneme; kod veritabanında
+açık metin değil HMAC-SHA256 özeti olarak tutulur. Doğrulanmamış hesapla giriş 403 döner ve
+uygulama doğrulama ekranını açar. Google ile girişte Google'ın `email_verified` bilgisi
+sunucuda zorunlu tutulur; bu hesaplara OTP gönderilmez. Bu özellikten önce kayıt olmuş
+kullanıcılar doğrulanmış sayılır.
+
+**SMTP ayarı (.env):** `backend/.env.ornek` dosyasını `backend/.env` adıyla kopyalayıp
+`SMTP_USER` ve `SMTP_PASS` (Gmail uygulama şifresi) değerlerini doldurun. `.env`
+GitHub'a yüklenmez. Ayar yoksa kayıt "e-posta ayarları yapılmamış" hatası verir.
+Yalnızca geliştirme için `EPOSTA_DEMO=1` kodu backend penceresine yazar; sunumda kapalı tutun.
+
+SQL Server için değişiklik betiği: `sql/eposta_dogrulama.sql` (backend bunu ilk bağlantıda
+kendisi de uygular).

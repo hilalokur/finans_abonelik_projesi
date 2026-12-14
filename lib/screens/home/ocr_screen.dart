@@ -14,6 +14,7 @@ import 'add_subscription_screen.dart';
 import 'ai_statement_screen.dart';
 import '../../l10n/text.dart';
 import '../../l10n/app_language.dart';
+import '../../utils/format.dart';
 
 enum _ImageChoice { camera, gallery, files }
 
@@ -173,7 +174,7 @@ class _OcrScreenState extends State<OcrScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Bilgileri kontrol et'),
         content: Text(
-          'Servis: ${serviceName.isEmpty ? 'Tespit edilmedi' : serviceName}\nTutar: ${amount?.toStringAsFixed(2) ?? 'Tespit edilmedi'} ${result.currency}\nİşlem tarihi: ${_formatDate(_transactionDate) ?? 'Tespit edilmedi'}\n\nBu bilgiler abonelik formuna aktarılacak. Kaydetmeden önce düzenleyebilirsin.',
+          'Servis: ${serviceName.isEmpty ? 'Tespit edilmedi' : serviceName}\nTutar: ${amount == null ? 'Tespit edilmedi' : formatMoney(amount, result.currency)}\nİşlem tarihi: ${_formatDate(_transactionDate) ?? 'Tespit edilmedi'}\n\nBu bilgiler abonelik formuna aktarılacak. Kaydetmeden önce düzenleyebilirsin.',
         ),
         actions: [
           TextButton(

@@ -98,19 +98,38 @@ class Transaction:
     known_subscription: bool = False
     match_score: float = 0.0
     line: str = ""
+    # Dövizli işlemde bankanın aynı satırda gösterdiği TL karşılığı (ör. "2,99 USD 102,45 TL").
+    # Asıl tutar/para birimi amount/currency alanında saklanır; bu alan yalnızca bilgi içindir.
+    bank_try_amount: Optional[float] = None
 
 DIGIT_FIX = str.maketrans({"O": "0", "o": "0", "D": "0", "Q": "0", "l": "1", "I": "1", "|": "1",
                            "i": "1", "S": "5", "s": "5", "B": "8", "Z": "2", "z": "2", "G": "6"})
-CUR_MAP = {"TL": "TRY", "TRY": "TRY", "₺": "TRY", "USD": "USD", "$": "USD", "EUR": "EUR", "€": "EUR"}
+CUR_MAP = {"TL": "TRY", "TRY": "TRY", "₺": "TRY", "USD": "USD", "$": "USD", "EUR": "EUR", "€": "EUR",
+           "GBP": "GBP", "£": "GBP"}
 
 DATE_RE = re.compile(r"^\s*([0-9OoDQlIi|SBZz]{1,2})\s*[./\-,]\s*([0-9OoDQlIi|SBZz]{1,2})\s*[./\-,]\s*([0-9OoDQlIi|SBZz]{4})")
-AMT_RE = re.compile(r"(?<!\S)([0-9OolI|]{1,3}(?:\.[0-9OolI|]{3})*\s?[,.]\s?[0-9OolI|]{2})\s*([A-Za-z₺$€]{1,4})?\s*$")
+AMT_RE = re.compile(r"(?<!\S)([0-9OolI|]{1,3}(?:\.[0-9OolI|]{3})*\s?[,.]\s?[0-9OolI|]{2})\s*([A-Za-z₺$€£]{1,4})?\s*$")
+# Para birimi tutarın ÖNÜNDE: "$2.99", "USD 20.00", "€9,99", "£5.99"
+_CUR_TOK = r"(?:[$€£₺]|USD|EUR|GBP|TRY|TL)"
+PREFIX_AMT_RE = re.compile(r"(?:(?<=\s)|^)(" + _CUR_TOK + r")\s?(\d{1,3}(?:[.,]\d{3})*[.,]\d{2}|\d+[.,]\d{2})\s*$")
+# Tutarın hemen önünde yalnız başına duran para birimi ("... USD 20.00")
+TAIL_CUR_RE = re.compile(r"(?:^|\s)(" + _CUR_TOK + r")\s*$")
+# Satır sonunda iki tutar: önce döviz, sonra bankanın TL karşılığı ("2,99 USD 102,45 TL")
+FOREIGN_TAIL_RE = re.compile(
+    r"(?:^|\s)(?:([$€£]|USD|EUR|GBP)\s?)?(\d{1,3}(?:[.,]\d{3})*[.,]\d{2}|\d+[.,]\d{2})\s?(USD|EUR|GBP|[$€£])?\s*$")
+# Ay adıyla tarih: "05 Ara 2025", "5 Aralık 2025"
+_AYLAR = {"oca": 1, "şub": 2, "sub": 2, "mar": 3, "nis": 4, "may": 5, "haz": 6, "tem": 7, "ağu": 8, "agu": 8,
+          "eyl": 9, "eki": 10, "kas": 11, "ara": 12, "jan": 1, "feb": 2, "apr": 4, "jun": 6, "jul": 7,
+          "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
+NAMED_DATE_RE = re.compile(r"^\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\.?\s+(\d{4})\b")
 STRICT_DATE = re.compile(r"^\s*(\d{2})[./](\d{2})[./](\d{4})")
 STRICT_AMT = re.compile(r"(\d{1,3}(?:\.\d{3})*,\d{2})\s*(TL|USD|EUR)\s*$")
 
 def parse_amount(s: str) -> Optional[float]:
     s = s.translate(DIGIT_FIX).replace(" ", "")
-    if "," in s:
+    if "," in s and "." in s and s.rfind(".") > s.rfind(","):
+        s = s.replace(",", "")            # İngilizce biçim: 1,234.56
+    elif "," in s:
         s = s.replace(".", "").replace(",", ".")
     else:  # yalnızca nokta: son nokta ondalık ayırıcıdır
         parts = s.split(".")
@@ -126,7 +145,7 @@ def fix_currency(tok: Optional[str]) -> str:
     t = tok.upper().replace("1", "L").replace("0", "O")
     if t in CUR_MAP:
         return CUR_MAP[t]
-    best = min(["TL", "USD", "EUR"], key=lambda c: sum(a != b for a, b in zip(t.ljust(3), c.ljust(3))))
+    best = min(["TL", "USD", "EUR", "GBP"], key=lambda c: sum(a != b for a, b in zip(t.ljust(3), c.ljust(3))))
     return CUR_MAP[best]
 
 def parse_line(line: str, corrected: bool = True) -> Optional[Transaction]:
@@ -134,32 +153,74 @@ def parse_line(line: str, corrected: bool = True) -> Optional[Transaction]:
     if corrected:
         # satır başı/sonundaki gürültü karakterlerini temizle ("- 26.12.2025 ...", "... 25,99TL |")
         line = re.sub(r"^[^0-9OoDQlIi|]{1,3}(?=[0-9OoDQlIi|]{1,2}\s*[./\-,])", "", line)
-        line = re.sub(r"[^0-9A-Za-z₺$€]+$", "", line)
-        line = re.sub(r"(\d)(TL|USD|EUR)$", r"\1 \2", line)
+        line = re.sub(r"[^0-9A-Za-z₺$€£]+$", "", line)
+        line = re.sub(r"(\d)(TL|USD|EUR|GBP)$", r"\1 \2", line)
     if len(line) < 10:
         return None
-    if corrected:
-        dm, am = DATE_RE.match(line), AMT_RE.search(line)
-    else:
+    if not corrected:
         dm, am = STRICT_DATE.match(line), STRICT_AMT.search(line)
-    if not dm or not am:
-        return None
-    try:
-        d, m, y = (int(g.translate(DIGIT_FIX)) for g in dm.groups())
-        if not (1 <= d <= 31 and 1 <= m <= 12 and 2000 <= y <= 2100):
+        if not dm or not am:
             return None
-        date = f"{y:04d}-{m:02d}-{d:02d}"
-    except ValueError:
-        return None
-    amount = parse_amount(am.group(1))
-    cur = fix_currency(am.group(2)) if corrected else CUR_MAP.get((am.group(2) or "TL").upper(), "TRY")
+        try:
+            d, m, y = (int(g) for g in dm.groups())
+            if not (1 <= d <= 31 and 1 <= m <= 12 and 2000 <= y <= 2100):
+                return None
+        except ValueError:
+            return None
+        amount = parse_amount(am.group(1))
+        cur = CUR_MAP.get((am.group(2) or "TL").upper(), "TRY")
+        merchant_raw = line[dm.end():am.start()].strip(" -:|")
+        return Transaction(f"{y:04d}-{m:02d}-{d:02d}", merchant_raw, merchant_raw, amount, cur, False, 0.0, line)
+
+    dm = DATE_RE.match(line)
+    date = None
+    if dm:
+        try:
+            d, m, y = (int(g.translate(DIGIT_FIX)) for g in dm.groups())
+            if 1 <= d <= 31 and 1 <= m <= 12 and 2000 <= y <= 2100:
+                date = f"{y:04d}-{m:02d}-{d:02d}"
+        except ValueError:
+            pass
+        if date is None:
+            return None
+    else:
+        nm = NAMED_DATE_RE.match(line)
+        ay = _AYLAR.get(nm.group(2)[:3].lower()) if nm else None
+        if not ay or not (1 <= int(nm.group(1)) <= 31 and 2000 <= int(nm.group(3)) <= 2100):
+            return None
+        dm, date = nm, f"{int(nm.group(3)):04d}-{ay:02d}-{int(nm.group(1)):02d}"
+
+    am = AMT_RE.search(line)
+    prefix_cur = None
+    if not am:
+        am = PREFIX_AMT_RE.search(line)          # "$2.99", "USD 20.00"
+        if not am or am.start() < dm.end():
+            return None
+        prefix_cur, amount, cur = am.group(1), parse_amount(am.group(2)), fix_currency(am.group(1))
+    else:
+        amount = parse_amount(am.group(1))
+        cur = fix_currency(am.group(2))
     merchant_raw = line[dm.end():am.start()].strip(" -:|")
-    if corrected:
-        merchant_raw = re.sub(r"\s+", " ", merchant_raw)
-        name, score = match_subscription(merchant_raw)
-        merchant = name or match_known_merchant(merchant_raw) or norm_merchant(merchant_raw)
-        return Transaction(date, merchant_raw, merchant, amount, cur, name is not None, round(score, 3), line)
-    return Transaction(date, merchant_raw, merchant_raw, amount, cur, False, 0.0, line)
+    bank_try = None
+    if prefix_cur is None and not am.group(2):
+        # "... USD 20.00": para birimi tutarın önünde yazılmış
+        tc = TAIL_CUR_RE.search(merchant_raw)
+        if tc:
+            cur = CUR_MAP[tc.group(1).upper()]
+            merchant_raw = merchant_raw[:tc.start()].strip(" -:|")
+    if cur == "TRY":
+        # "... 2,99 USD 102,45 TL": asıl işlem dövizli, son tutar bankanın TL karşılığı
+        ft = FOREIGN_TAIL_RE.search(merchant_raw)
+        if ft and bool(ft.group(1)) != bool(ft.group(3)):
+            bank_try = amount
+            cur = CUR_MAP[(ft.group(1) or ft.group(3)).upper()]
+            amount = parse_amount(ft.group(2))
+            merchant_raw = merchant_raw[:ft.start()].strip(" -:|")
+    merchant_raw = re.sub(r"\s+", " ", merchant_raw)
+    name, score = match_subscription(merchant_raw)
+    merchant = name or match_known_merchant(merchant_raw) or norm_merchant(merchant_raw)
+    return Transaction(date, merchant_raw, merchant, amount, cur, name is not None, round(score, 3), line,
+                       bank_try)
 
 def extract(data: bytes, mode: str = "improved") -> dict:
     """mode='improved': ön işleme + son işleme; mode='raw': doğrudan Tesseract."""

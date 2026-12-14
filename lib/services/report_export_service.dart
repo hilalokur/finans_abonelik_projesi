@@ -64,7 +64,7 @@ class ReportExportService {
     final sorted = [...subscriptions]
       ..sort((a, b) => b.amount.compareTo(a.amount));
     final lines = <String>[
-      'Abonelik ve Finans Takip Sistemi - Abonelik Raporu',
+      'Akıllı Abonelik ve Finans Asistanı - Abonelik Raporu',
       ratesMissing
           ? 'Monthly estimated total: unavailable (missing rate)'
           : 'Monthly estimated total: ${monthlyTotal.toStringAsFixed(2)} $currency',

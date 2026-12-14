@@ -1,17 +1,19 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import 'ai_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/format.dart';
 
 /// Döviz kurları, "1 TL = ? yabancı para" olarak saklanır.
 /// Kaynak: TCMB gösterge kurları (döviz satış), backend üzerinden alınır
 /// (TCMB tarayıcıdan doğrudan çağrılamadığı için). Backend'e ulaşılamazsa
 /// Avrupa Merkez Bankası referans kurları (Frankfurter) yedek olarak kullanılır.
-class CurrencyService extends ChangeNotifier {
+class CurrencyService extends ChangeNotifier with WidgetsBindingObserver {
   CurrencyService._();
   static final CurrencyService instance = CurrencyService._();
   static const supportedCurrencies = ['TRY', 'USD', 'EUR', 'GBP'];
@@ -39,6 +41,31 @@ class CurrencyService extends ChangeNotifier {
       : 'ECB';
   bool get isStale => _stale;
   bool get isLoading => _loading;
+
+  /// Backend TCMB'ye ulaşamadıysa nedeni (ör. SSL/antivirüs); yoksa null.
+  String? get tcmbError => _tcmbError;
+  String? _tcmbError;
+
+  Timer? _timer;
+
+  /// Kurları güncel tutar: 30 dakikada bir ve uygulama yeniden öne
+  /// geldiğinde yenilenir (açık kalan sekmede kur eski güne takılmasın).
+  void startAutoRefresh() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(minutes: 30), (_) => refreshRates());
+    WidgetsBinding.instance.removeObserver(this);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final last = _fetchedAt;
+      if (last == null || DateTime.now().difference(last) > const Duration(minutes: 10)) {
+        refreshRates();
+      }
+    }
+  }
 
   Future<void> loadCache() async {
     final prefs = await SharedPreferences.getInstance();
@@ -97,9 +124,11 @@ class CurrencyService extends ChangeNotifier {
     try {
       final res = await requestClient
           .get(Uri.parse('${AiApiService.baseUrl}/ai/kurlar'))
-          .timeout(const Duration(seconds: 6));
+          // backend TCMB'yi ve gerekirse yedeği denerken bekleyebilir
+          .timeout(const Duration(seconds: 25));
       if (res.statusCode == 200) {
         final j = jsonDecode(utf8.decode(res.bodyBytes));
+        if (j is Map) _tcmbError = j['tcmb_hatasi']?.toString();
         if (j is Map && j['USD'] is num && j['EUR'] is num && j['GBP'] is num) {
           final next = <String, double>{
             'TRY': 1,
@@ -121,6 +150,7 @@ class CurrencyService extends ChangeNotifier {
       // backend kapalı: Avrupa Merkez Bankası kuruna geç
     }
     // 2) Yedek: Avrupa Merkez Bankası referans kurları (Frankfurter)
+    _tcmbError ??= 'Backend\'e ulaşılamadı; TCMB kuru alınamadı.';
     try {
       final uri = Uri.https('api.frankfurter.dev', '/v2/rates', {
         'base': 'TRY',
@@ -230,6 +260,6 @@ class CurrencyService extends ChangeNotifier {
     final value = convert(amount, from: 'TRY', to: currency);
     return value == null
         ? '— ${normalizeCurrency(currency)}'
-        : '${value.toStringAsFixed(2)} ${normalizeCurrency(currency)}';
+        : formatMoney(value, normalizeCurrency(currency));
   }
 }

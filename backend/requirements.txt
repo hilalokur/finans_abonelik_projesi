@@ -3,6 +3,8 @@ uvicorn[standard]
 python-multipart
 pydantic
 requests
+# antivirüs HTTPS taraması varken TCMB/SMTP sertifikası için işletim sisteminin sertifika deposu
+truststore
 numpy
 opencv-python-headless
 pytesseract
@@ -15,3 +17,5 @@ statsmodels
 # prophet   (Windows'ta kurulumu sorunlu olabilir; yoksa diğer modeller kullanılır)
 # isteğe bağlı: SQL Server
 pyodbc
+# yalnızca testler için (tests/ornek_ekstre_uret.py örnek PDF üretir)
+reportlab

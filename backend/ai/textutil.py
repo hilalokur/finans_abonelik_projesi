@@ -42,7 +42,9 @@ def match_subscription(raw: str, threshold: float = 0.75):
         sc = similarity(n, alias)
         # takma ad, satırın içinde geçiyorsa (ör. 'NETFLIX.COM ISTANBUL')
         if len(alias) >= 5 and alias in n:
-            sc = max(sc, 0.9)
+            # birden çok yazım geçiyorsa en uzun (en belirgin) olan kazanır:
+            # "APPLE.COM/BILL ICLOUD+" -> iCloud, yalnız "APPLE.COM/BILL" -> Apple Servisleri
+            sc = max(sc, 0.9 + min(len(alias), 60) / 1000)
         if sc > score:
             best, score = name, sc
     return (best, score) if score >= threshold else (None, score)
@@ -63,3 +65,11 @@ def match_known_merchant(raw: str, threshold: float = 0.8):
     if best and (score >= threshold or (len(n) <= 4 and levenshtein(n, norm_merchant(best)) <= 1)):
         return best
     return None
+
+
+def gorunen_ad(merchant: str, merchant_raw: str = "") -> str:
+    """Kullanıcıya gösterilecek ad. "APPLE.COM/BILL" iCloud olarak eşleşir (katalog/ölçümler değişmesin
+    diye) ama satırda ICLOUD yazmıyorsa hangi Apple hizmeti olduğu bilinemez: "Apple Servisleri" denir."""
+    if merchant == "iCloud" and merchant_raw and "ICLOUD" not in norm_merchant(merchant_raw):
+        return "Apple Servisleri"
+    return merchant

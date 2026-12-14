@@ -1,0 +1,35 @@
+1) Ön kontroller
+OK   yanlış şifre reddedilir (401)  [Mevcut şifren hatalı.]
+OK   aynı adres reddedilir  [Yeni e-posta, şu anki adresinle aynı.]
+OK   başka hesabın adresi reddedilir (409)  [Bu e-posta adresi başka bir hesapta kullanılıyor.]
+OK   geçici e-posta reddedilir  [Geçici e-posta adresleri kabul edilmiyor; kullandığın gerçek adresini gir.]
+OK   geçersiz biçim reddedilir  [Geçerli bir e-posta adresi girin.]
+2) Kod yeni adrese gider, değişiklik onaylanmadan hiçbir şey değişmez
+OK   kod istendi  [{'durum': 'onay_gerekli', 'yeniEposta': 'yeni@gmail.com', 'gonderim': 'eposta', 'gecerlilikSaniye': 300, 'tekrarSaniye': 60}]
+OK   e-posta yeni adrese gitti, konu doğru  [Akıllı Abonelik ve Finans Asistanı - Yeni e-posta adresini onayla]
+OK   eski adresle giriş hâlâ çalışıyor
+OK   60 sn dolmadan yeni kod istenemez (429)  [Yeni kodu 60 saniye sonra isteyebilirsin.]
+3) Yanlış kod
+OK   yanlış kod: kalan hak bildirilir  [Kod hatalı. Kalan deneme hakkın: 4]
+4) Doğru kod
+OK   e-posta değişti  [{'kullanici': {'id': 1, 'adSoyad': 'Ezgi', 'eposta': 'yeni@gmail.com', 'epostaDogrulandi': True}}]
+OK   yeni adresle giriş
+OK   eski adresle giriş artık yok
+OK   abonelikler aynı hesapta  [[{'name': 'Netflix', 'amount': 449.99, 'currency': 'TRY', 'id': 'netflix-1'}]]
+OK   anket cevapları aynı hesapta
+OK   oturum aynı (kullanıcı kimliği değişmedi)
+OK   kod tek kullanımlık  [Onay bekleyen bir e-posta değişikliği yok. Yeniden başlat.]
+5) Yarım kalmış kayıttaki adrese geçiş
+OK   doğrulanmamış eski kayıt silinip adres alındı  [{'kullanici': {'id': 1, 'adSoyad': 'Ezgi', 'eposta': 'yarim@gmail.com', 'epostaDogrulandi': True}}]
+OK   abonelikler yine yerinde
+6) 5 hatalı deneme ve süre dolması
+OK   5. hatada kod iptal (429)  [Kod 5 kez hatalı girildi. Güvenliğin için kod iptal edildi; yeni kod iste.]
+OK   iptal edilen kod artık çalışmıyor  [Onay bekleyen bir e-posta değişikliği yok. Yeniden başlat.]
+OK   süresi dolan kod reddedilir  [Kodun süresi doldu. Yeni kod iste.]
+7) E-posta gönderilemezse
+Alıcı reddedildi reddet@gmail.com: {'reddet@gmail.com': (550, b'5.1.1 boyle bir kullanici yok')}
+OK   hata döner, bekleyen değişiklik oluşmaz  [Bu e-posta adresine gönderim yapılamadı. Adresi kontrol edip tekrar dene.]
+8) Google ile açılmış hesap
+OK   Google hesabında açıklamalı ret  [Bu hesap Google ile açıldı; e-posta adresi Google hesabından gelir. Başka bir Google hesabıyla giriş yapabilirsin.]
+
+SONUÇ: tüm kontroller geçti

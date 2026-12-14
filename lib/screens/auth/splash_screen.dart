@@ -4,6 +4,7 @@ import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
+import '../../widgets/app_logo.dart';
 import '../home/home_screen.dart';
 import 'login_screen.dart';
 import '../../l10n/text.dart';
@@ -78,36 +79,15 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0x16506A8A),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(17),
-                    child: Image.asset(
-                      'assets/icons/monitor (5).png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
+                  const AppLogo(size: 116, shadow: true),
                   const SizedBox(height: 22),
                   const Text(
-                    'Aboneliklerin tek yerde',
+                    'Akıllı Abonelik ve Finans Asistanı',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 26,
+                      fontSize: 27,
                       height: 1.2,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -.4,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.text,
                     ),
                   ),
@@ -115,15 +95,19 @@ class _SplashScreenState extends State<SplashScreen>
                   const Text(
                     'Tüm aboneliklerin ve düzenli giderlerin tek bir yerde.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.muted, fontSize: 15),
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   const SizedBox(height: 32),
                   SizedBox(
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.primaryLight,
+                      strokeWidth: 2.6,
+                      color: AppColors.primary,
                     ),
                   ),
                 ],

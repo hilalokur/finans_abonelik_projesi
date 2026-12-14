@@ -47,40 +47,30 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Python Backend
-__pycache__/
-*.pyo
-.venv/
-venv/
-env/
-.pytest_cache/
-
-# Guvenlik ve gizli bilgiler
+# Gizli ayarlar (SMTP şifresi vb.)
 .env
-.env.*
-!.env.example
-credentials.json
-client_secret*.json
-service_account*.json
-*.pem
-*.key
-*.jks
-*.keystore
-key.properties
+backend/.env
+!backend/.env.ornek
+backend/.gizli_anahtar
+backend/.son_kur.json
+backend/*.db
+__pycache__/
 
-# Yerel veritabani
+# Ek guvenlik
+.env.*
+!backend/.env.ornek
+!.env.example
+
 *.db
 *.sqlite
 *.sqlite3
-*.mdf
-*.ldf
-*.bak
+*.db-wal
+*.db-shm
+*.jks
+*.keystore
+key.properties
+*.pem
+*.key
 
-# Gradle
-.gradle/
-android/local.properties
-**/build/
-
-# Gecici dosyalar
-*.zip
-*.tmp
+.venv/
+venv/

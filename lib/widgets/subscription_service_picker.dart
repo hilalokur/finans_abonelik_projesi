@@ -123,7 +123,7 @@ class SubscriptionServicePicker extends StatelessWidget {
                     if (hasSelection)
                       const Text(
                         'Servisi değiştirmek için dokun',
-                        style: TextStyle(color: AppColors.muted, fontSize: 11),
+                        style: TextStyle(color: AppColors.muted, fontSize: 14),
                       ),
                   ],
                 ),
@@ -419,7 +419,7 @@ class _ServiceTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
-                  fontSize: 13,
+                  fontSize: 15,
                 ),
               ),
             ),

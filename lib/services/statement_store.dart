@@ -40,6 +40,8 @@ class StatementStore {
           'forecast': analysis.raw['forecast'] ?? const {},
           'kartlar': analysis.raw['kartlar'] ?? const [],
           'grup_sirasi': analysis.raw['grup_sirasi'] ?? const [],
+          'ozet': analysis.raw['ozet'],
+          'dosyalar': analysis.raw['dosyalar'] ?? analysis.raw['gorseller'] ?? const [],
         },
       }),
     );

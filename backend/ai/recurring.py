@@ -16,6 +16,7 @@ import numpy as np
 import re
 
 from .catalog import ONE_OFF_MERCHANTS, by_name
+from .textutil import gorunen_ad as _gorunen
 from .textutil import match_subscription, match_known_merchant, norm_merchant
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "model_recurring.pkl")
@@ -44,6 +45,15 @@ def _is_one_off(key):
     """Market, akaryakıt, yemek siparişi gibi abonelik olmayan bilinen işyeri mi?"""
     k = norm_merchant(key)
     return k in _ONE_OFF or match_known_merchant(k) is not None
+
+def gorunen_ad(key, rows):
+    """Kullanıcıya gösterilecek ad. "APPLE.COM/BILL" grubu (gruplama/ölçümler eskisi gibi "iCloud"
+    anahtarıyla) yalnızca satırlardan birinde ICLOUD yazıyorsa "iCloud" diye gösterilir."""
+    if key == "iCloud":
+        if any(_gorunen(key, r.get("merchant_raw") or "") == "iCloud" for r in rows):
+            return "iCloud"
+        return "Apple Servisleri"
+    return key
 
 def group_transactions(txs):
     g = defaultdict(list)
@@ -164,7 +174,8 @@ def detect(txs, use_model=True):
         tol = 380 if f["gap_median"] > 300 else (f["gap_median"] or 30) + 12
         active = ref is None or (ref - _d(last["date"])).days <= tol
         out.append({
-            "merchant": key,
+            "merchant": gorunen_ad(key, rows),
+            "grup": key,
             "card": card,
             "known_subscription": bool(f["known_merchant"]),
             "occurrences": len(rows),
@@ -183,7 +194,7 @@ def detect(txs, use_model=True):
     # Bilinen abonelik servisleri (Netflix, Spotify...) tek ödemede bile listelenir:
     # tek bir ekstrede her abonelik genelde bir kez geçer; tekrar şartı yalnızca
     # bilinmeyen işyerleri için aranır (yanlış alarmı önlemek için).
-    found = {(c["merchant"], c.get("card")) for c in out}
+    found = {(c["grup"], c.get("card")) for c in out}
     first = _d(min(dates)) if dates else None
     span = (ref - first).days if ref and first else 0
     for (key, card), rows in group_by_card(txs).items():
@@ -212,7 +223,8 @@ def detect(txs, use_model=True):
         tol = (380 if period_d > 300 else period_d + 12)
         active = ref is None or (ref - _d(last["date"])).days <= tol
         out.append({
-            "merchant": key,
+            "merchant": gorunen_ad(key, rows),
+            "grup": key,
             "card": card,
             "known_subscription": bool(name),
             "occurrences": len(rows),

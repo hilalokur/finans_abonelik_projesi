@@ -15,6 +15,11 @@ class KayitIstegi(BaseModel):
     sifre: str
 
 
+class KayitOnayi(BaseModel):
+    eposta: str
+    kod: str
+
+
 class GirisIstegi(BaseModel):
     eposta: str
     sifre: str
@@ -34,6 +39,15 @@ class SifirlamaOnayi(BaseModel):
     eposta: str
     kod: str
     yeniSifre: str
+
+
+class EpostaDegisikligi(BaseModel):
+    yeniEposta: str
+    sifre: str
+
+
+class KodOnayi(BaseModel):
+    kod: str
 
 
 class AnketCevabi(BaseModel):
@@ -75,9 +89,35 @@ def saglik():
     }
 
 
+def _kod_gonderici(amac: str, gecerlilik_dk: int):
+    """E-posta gönderim hatalarını kullanıcıya gösterilecek anlaşılır mesaja çevirir."""
+    def gonder(alici, kod):
+        try:
+            return eposta.kod_gonder(alici, kod, amac=amac, gecerlilik_dk=gecerlilik_dk)
+        except eposta.EpostaHatasi as e:
+            raise servis.IslemHatasi(str(e), e.kod)
+    return gonder
+
+
 @router.post("/kayit")
 def kayit(istek: KayitIstegi):
-    return _calistir(servis.kayit_ol, istek.adSoyad, istek.eposta, istek.sifre)
+    """Kayıt: hesap doğrulanmamış olarak açılır ve e-postaya 6 haneli kod gönderilir.
+    Oturum anahtarı verilmez; kod doğrulanınca (/hesap/dogrulama/onayla) verilir."""
+    return _calistir(servis.kayit_ol, istek.adSoyad, istek.eposta, istek.sifre,
+                     _kod_gonderici("kayit", servis.OTP_SURESI_DK))
+
+
+@router.post("/dogrulama/gonder")
+def dogrulama_gonder(istek: SifirlamaIstegi):
+    """Doğrulanmamış hesaba yeni kod gönderir (en erken 60 saniyede bir)."""
+    return _calistir(servis.dogrulama_kodu_gonder, istek.eposta,
+                     _kod_gonderici("kayit", servis.OTP_SURESI_DK))
+
+
+@router.post("/dogrulama/onayla")
+def dogrulama_onayla(istek: KayitOnayi):
+    """Kod doğruysa hesap etkinleşir ve oturum açılır."""
+    return _calistir(servis.eposta_dogrula, istek.eposta, istek.kod)
 
 
 @router.post("/giris")
@@ -96,14 +136,11 @@ def google(istek: GoogleIstegi):
 
 @router.post("/sifre-sifirla/iste")
 def sifre_sifirla_iste(istek: SifirlamaIstegi):
-    def gonder(alici, kod):
-        try:
-            return eposta.kod_gonder(alici, kod)
-        except Exception as e:  # SMTP hatası: kullanıcıya anlaşılır mesaj
-            raise servis.IslemHatasi(f"E-posta gönderilemedi: {e}", 502)
-    sonuc = _calistir(servis.sifirlama_kodu_iste, istek.eposta, gonder)
+    sonuc = _calistir(servis.sifirlama_kodu_iste, istek.eposta,
+                      _kod_gonderici("sifirlama", servis.KOD_SURESI_DK))
     # Kayıtlı olmayan e-postaya da aynı yanıt: hangi adreslerin kayıtlı olduğu anlaşılmasın
-    sonuc.setdefault("gonderim", "eposta" if eposta.yapilandirildi() else "konsol")
+    sonuc.setdefault("gonderim", "konsol" if eposta.demo_izinli() and not eposta.yapilandirildi()
+                     else "eposta")
     return sonuc
 
 
@@ -118,6 +155,19 @@ def ben(kid: int = Depends(oturum)):
     if not k:
         raise HTTPException(401, "Kullanıcı bulunamadı.")
     return {"kullanici": k}
+
+
+@router.post("/eposta-degistir/iste")
+def eposta_degistir_iste(istek: EpostaDegisikligi, kid: int = Depends(oturum)):
+    """Giriş yapmış kullanıcı: şifre doğrulanır, YENİ adrese 6 haneli kod gönderilir."""
+    return _calistir(servis.eposta_degisikligi_iste, kid, istek.yeniEposta, istek.sifre,
+                     _kod_gonderici("eposta_degisikligi", servis.OTP_SURESI_DK))
+
+
+@router.post("/eposta-degistir/onayla")
+def eposta_degistir_onayla(istek: KodOnayi, kid: int = Depends(oturum)):
+    """Kod doğruysa e-posta değişir; abonelikler ve tüm kayıtlar aynı hesapta kalır."""
+    return _calistir(servis.eposta_degisikligi_onayla, kid, istek.kod)
 
 
 @router.get("/abonelikler")

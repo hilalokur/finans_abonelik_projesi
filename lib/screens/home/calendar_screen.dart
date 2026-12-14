@@ -3,6 +3,8 @@ import 'package:flutter/material.dart' hide Text;
 import '../../models/subscription.dart';
 import '../../services/subscription_service.dart';
 import '../../theme/app_theme.dart';
+import '../../services/app_preferences.dart';
+import '../../utils/format.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
 import '../../widgets/service_brand_icon.dart';
@@ -36,20 +38,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   List<SubscriptionModel> _paymentsFor(DateTime day) => _service.subscriptions
       .where((item) => item.isActive)
-      .where((item) => _occursOn(item, day))
+      .where((item) => _nextDateInMonth(item, _month)?.day == day.day)
       .toList();
 
-  bool _occursOn(SubscriptionModel item, DateTime day) {
-    var date = DateUtils.dateOnly(item.startDate ?? item.nextBillingDate);
-    final target = DateUtils.dateOnly(day);
-    if (date.isAfter(target)) return false;
-
-    for (var guard = 0; guard < 500; guard++) {
-      if (DateUtils.isSameDay(date, target)) return true;
-      if (date.isAfter(target)) return false;
+  DateTime? _nextDateInMonth(SubscriptionModel item, DateTime month) {
+    var date = DateUtils.dateOnly(item.nextBillingDate);
+    final first = DateTime(month.year, month.month);
+    final afterLast = DateTime(month.year, month.month + 1);
+    for (var guard = 0; guard < 500 && date.isBefore(first); guard++) {
       date = _advance(date, item.billingCycle);
     }
-    return false;
+    if (!date.isBefore(afterLast) || date.isBefore(first)) return null;
+    return date;
   }
 
   DateTime _advance(DateTime date, String cycle) {
@@ -90,16 +90,32 @@ class _CalendarScreenState extends State<CalendarScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
             children: [
-              const Text(
-                'Ödeme Takvimi',
-                style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800),
+              Semantics(
+                header: true,
+                child: const Text('Ödeme Takvimi', style: AppText.pageTitle),
               ),
               const SizedBox(height: 5),
               const Text(
                 'Yenileme günlerini ay görünümünde takip et.',
-                style: TextStyle(color: AppColors.muted),
+                style: AppText.bodyMuted,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
+              // Seçili ayın planlanan ödemeleri (aktif aboneliklerin bugünkü fiyatlarıyla).
+              AppStatCard(
+                highlight: true,
+                icon: Icons.event_note_rounded,
+                label:
+                    '${_monthName(_month.month)} ${_month.year} · ${tr('planlanan ödemeler')}',
+                value: formatMoney(
+                  _service.projectedTotalInMonth(
+                    _month,
+                    AppPreferences.instance.currency,
+                  ),
+                  AppPreferences.instance.currency,
+                ),
+                subtitle: tr('Aktif aboneliklerin bugünkü fiyatlarına göre'),
+              ),
+              const SizedBox(height: 16),
               AppCard(
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -116,7 +132,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             '${_monthName(_month.month)} ${_month.year}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontSize: 18,
+                              fontSize: 21,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -147,7 +163,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                       day,
                                       style: TextStyle(
                                         color: AppColors.muted,
-                                        fontSize: 11,
+                                        fontSize: 14,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -163,12 +179,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
               const SizedBox(height: 20),
               Text(
-                '${_selectedDate.day} ${_monthName(_selectedDate.month)}'
-                '${selectedPayments.isEmpty ? ' • ödeme yok' : ' • ${selectedPayments.length} ödeme'}',
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                ),
+                '${_selectedDate.day} ${_monthName(_selectedDate.month)} ödemeleri',
+                style: AppText.sectionTitle,
               ),
               const SizedBox(height: 10),
               if (selectedPayments.isEmpty)
@@ -180,12 +192,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 )
               else
                 ...selectedPayments.map(
-                  (item) => _paymentCard(item, date: _selectedDate),
+                  (item) =>
+                      _paymentCard(item, date: _nextDateInMonth(item, _month)),
                 ),
               const SizedBox(height: 18),
               const Text(
                 'Yaklaşan ödemeler',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                style: AppText.sectionTitle,
               ),
               const SizedBox(height: 10),
               if (upcoming.isEmpty)
@@ -224,7 +237,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final isSelected = DateUtils.isSameDay(date, _selectedDate);
         final isToday = DateUtils.isSameDay(date, DateTime.now());
         final hasPayment = isCurrentMonth && _paymentsFor(date).isNotEmpty;
-        final paymentCount = isCurrentMonth ? _paymentsFor(date).length : 0;
         return InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: isCurrentMonth
@@ -234,53 +246,60 @@ class _CalendarScreenState extends State<CalendarScreen> {
             duration: const Duration(milliseconds: 160),
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppColors.primary.withValues(alpha: .38)
+                  ? AppColors.primary
+                  : hasPayment
+                  ? AppColors.surfaceAlt
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isSelected || isToday
-                    ? AppColors.primaryLight.withValues(alpha: .7)
+                color: isToday && !isSelected
+                    ? AppColors.primary
                     : Colors.transparent,
+                width: 2,
               ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '${date.day}',
-                  style: TextStyle(
-                    color: isCurrentMonth
-                        ? AppColors.text
-                        : AppColors.muted.withValues(alpha: .4),
-                    fontWeight: isToday || isSelected
-                        ? FontWeight.w800
-                        : FontWeight.w500,
+            child: Semantics(
+              label:
+                  '${date.day}${hasPayment ? ', ${tr('ödeme var')}' : ''}',
+              selected: isSelected,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${date.day}',
+                        style: TextStyle(
+                          fontSize: 17,
+                          color: isSelected
+                              ? AppColors.onPrimary
+                              : isCurrentMonth
+                              ? AppColors.text
+                              : const Color(0xFFA19CAD),
+                          fontWeight: isToday || isSelected || hasPayment
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: hasPayment
+                              ? (isSelected
+                                    ? AppColors.onPrimary
+                                    : AppColors.primary)
+                              : Colors.transparent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 3),
-                if (hasPayment)
-                  Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 16,
-                      minHeight: 16,
-                    ),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : AppColors.primaryLight,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '$paymentCount',
-                      style: TextStyle(
-                        color: isSelected ? AppColors.primary : Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox(width: 16, height: 16),
-              ],
+              ),
             ),
           ),
         );
@@ -288,34 +307,64 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  Widget _paymentCard(SubscriptionModel item, {DateTime? date}) => AppCard(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: EdgeInsets.zero,
-    child: ListTile(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SubscriptionDetailScreen(subscription: item),
+  Widget _paymentCard(SubscriptionModel item, {DateTime? date}) {
+    final when = date ?? item.nextBillingDate;
+    final today = DateTime.now();
+    final past = when.isBefore(DateTime(today.year, today.month, today.day));
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SubscriptionDetailScreen(subscription: item),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              ServiceBrandIcon(
+                serviceName: item.name,
+                size: 48,
+                category: item.category.label,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name, style: AppText.itemName),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${formatLongDate(when)} · ${daysLeftLabel(when)}',
+                      style: AppText.caption,
+                    ),
+                    const SizedBox(height: 6),
+                    AppStatusChip(
+                      label: past ? 'Geçmiş ödeme' : 'Yaklaşan ödeme',
+                      color: past ? AppColors.muted : AppColors.primary,
+                      background: past
+                          ? const Color(0xFFEDEBF2)
+                          : AppColors.surfaceAlt,
+                      icon: past ? Icons.history_rounded : Icons.schedule_rounded,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatMoney(item.amount, item.currency),
+                style: AppText.amount.copyWith(fontSize: 20),
+              ),
+            ],
+          ),
         ),
       ),
-      leading: ServiceBrandIcon(serviceName: item.name, size: 44),
-      title: Text(
-        item.name,
-        style: const TextStyle(fontWeight: FontWeight.w700),
-      ),
-      subtitle: Text(
-        '${(date ?? item.nextBillingDate).day.toString().padLeft(2, '0')}.${(date ?? item.nextBillingDate).month.toString().padLeft(2, '0')}.${(date ?? item.nextBillingDate).year} · ${item.billingCycle}',
-        style: const TextStyle(color: AppColors.muted, fontSize: 12),
-      ),
-      trailing: Text(
-        '${item.amount.toStringAsFixed(2)} ${item.currency}',
-        style: const TextStyle(
-          color: AppColors.lavender,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
-  );
+    );
+  }
 
   String _monthName(int month) => const [
     'Ocak',

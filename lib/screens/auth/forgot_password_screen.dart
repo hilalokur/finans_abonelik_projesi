@@ -109,8 +109,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         prefixIcon: Icon(icon, color: AppColors.primaryLight),
         suffixIcon: suffix,
         filled: true,
-        fillColor: const Color(0xF217102B),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
+        fillColor: AppColors.surface,
       );
 
   @override

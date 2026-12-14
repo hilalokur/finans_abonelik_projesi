@@ -96,6 +96,7 @@ def google_dogrula(id_token: str | None, access_token: str | None) -> dict:
     istemci = os.environ.get("GOOGLE_CLIENT_ID")
     if istemci and istemci not in (bilgi.get("aud"), bilgi.get("azp")):
         raise ValueError("Google anahtarı bu uygulama için üretilmemiş.")
-    if str(bilgi.get("email_verified", "true")).lower() not in ("true", "1"):
+    # Google'ın e-postayı doğruladığı açıkça bildirilmeli; alan yoksa da kabul edilmez.
+    if str(bilgi.get("email_verified", "")).lower() not in ("true", "1"):
         raise ValueError("Google e-posta adresi doğrulanmamış.")
     return bilgi

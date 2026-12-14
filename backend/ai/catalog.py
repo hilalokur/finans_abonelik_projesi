@@ -44,17 +44,47 @@ ONE_OFF_MERCHANTS = [
     "BITAKSI", "SINEMA PINK", "BURGER KING",
 ]
 
+# Yalnızca EŞLEŞTİRME için ek hizmetler ve yazımlar. Sentetik veri üretimi (tools/sentetik_veri.py)
+# yalnızca SUBSCRIPTIONS listesini kullanır; bu listeler eğitim verisini ve model ölçümlerini değiştirmez.
+# Fiyat yazılmaz: gerçek tutar ekstreden okunur.
+EK_ABONELIKLER = [
+    # "APPLE.COM/BILL" tek başına hangi Apple hizmeti olduğunu söylemez (iCloud+, Apple Music,
+    # Apple TV+, App Store uygulama aboneliği...). Eşleştirme eskisi gibi kalır (ölçümler değişmez);
+    # ekranda gösterilen ad textutil.gorunen_ad ile seçilir: satırda ICLOUD yoksa "Apple Servisleri".
+    {"name": "Apple Servisleri", "category": "Dijital Hizmet", "currency": "TRY", "price": None, "period": 30,
+     "aliases": ["APPLE SERVICES", "APPLE SERVISLERI"]},
+    {"name": "Apple Music", "category": "Müzik", "currency": "TRY", "price": None, "period": 30,
+     "aliases": ["APPLE MUSIC", "APPLE.COM/BILL APPLE MUSIC"]},
+    {"name": "Apple TV+", "category": "Video", "currency": "TRY", "price": None, "period": 30,
+     "aliases": ["APPLE TV+", "APPLE TV PLUS", "APPLE TV"]},
+]
+EK_YAZIMLAR = {
+    "iCloud": ["ICLOUD", "ICLOUD+", "APPLE ICLOUD+", "APPLE.COM/BILL ICLOUD", "APPLE.COM/BILL ICLOUD+",
+               "ICLOUD+ STORAGE", "APPLE ICLOUD STORAGE"],
+    "Google One": ["GOOGLE*GOOGLE ONE", "GOOGLE ONE STORAGE", "GOOGLE STORAGE"],
+    "Microsoft 365": ["MICROSOFT 365", "MICROSOFT*MICROSOFT 365", "MSFT*MICROSOFT 365", "MICROSOFT*365 PERSONAL",
+                      "MICROSOFT 365 PERSONAL", "MICROSOFT 365 FAMILY", "OFFICE 365"],
+    "Adobe Creative Cloud": ["ADOBE CREATIVE CLOUD", "ADOBE *CREATIVE CLD", "ADOBE CC", "ADOBE *ADOBE",
+                             "ADOBE PHOTOSHOP"],
+    "ChatGPT Plus": ["CHATGPT", "CHATGPT PLUS", "OPENAI *CHATGPT", "OPENAI CHATGPT"],
+    "Netflix": ["NETFLIX COM", "NETFLIX.COM ISTANBUL"],
+    "Spotify": ["SPOTIFY PREMIUM", "SPOTIFY.COM"],
+}
+
 def alias_table():
     """Ekstre yazımı -> kanonik abonelik adı sözlüğü."""
     t = {}
-    for s in SUBSCRIPTIONS:
+    for s in SUBSCRIPTIONS + EK_ABONELIKLER:
         t[s["name"].upper()] = s["name"]
         for a in s["aliases"]:
             t[a.upper()] = s["name"]
+    for name, yazimlar in EK_YAZIMLAR.items():
+        for a in yazimlar:
+            t[a.upper()] = name
     return t
 
 def by_name(name):
-    for s in SUBSCRIPTIONS:
+    for s in SUBSCRIPTIONS + EK_ABONELIKLER:
         if s["name"] == name:
             return s
     return None

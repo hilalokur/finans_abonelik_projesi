@@ -6,6 +6,8 @@ import '../../services/usage_survey_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_components.dart';
+import '../../l10n/app_language.dart';
+import '../../utils/format.dart';
 import '../../l10n/text.dart';
 
 /// Aylık kullanım anketi + kullanım sıklığına göre tasarruf önerileri.
@@ -149,8 +151,8 @@ class _UsageSurveyScreenState extends State<UsageSurveyScreen> {
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
         Text(
-          '${s.amount.toStringAsFixed(2)} ${s.currency} · ${s.billingCycle}',
-          style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          '${formatMoney(s.amount, s.currency)} · ${tr(s.billingCycle)}',
+          style: const TextStyle(color: AppColors.muted, fontSize: 15),
         ),
         const SizedBox(height: 12),
         const Text('Bu ay ne sıklıkla kullandın?'),
@@ -210,23 +212,31 @@ class _UsageSurveyScreenState extends State<UsageSurveyScreen> {
       ];
     }
     return [
-      AppCard(
-        child: Column(
-          children: [
-            Text(
-              saving > 0 ? '${saving.toStringAsFixed(0)} $currency' : 'Tasarruf fırsatı yok',
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              saving > 0
-                  ? 'İptal önerilen aboneliklerden yıllık olası tasarruf'
-                  : 'Aboneliklerinin hepsini yeterince kullanıyorsun.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted),
-            ),
-          ],
-        ),
+      AppResponsiveGrid(
+        maxColumns: 2,
+        minItemWidth: 280,
+        children: [
+          AppStatCard(
+            icon: Icons.savings_outlined,
+            label: tr('Potansiyel aylık tasarruf'),
+            value: saving > 0
+                ? formatMoney(saving / 12, currency.isEmpty ? 'TRY' : currency)
+                : '—',
+            valueStyle: AppText.heroAmount.copyWith(color: AppColors.success),
+            subtitle: tr('İptal önerilen aboneliklerden (henüz gerçekleşmedi)'),
+          ),
+          AppStatCard(
+            icon: Icons.calendar_month_rounded,
+            label: tr('Potansiyel yıllık tasarruf'),
+            value: saving > 0
+                ? formatMoney(saving, currency.isEmpty ? 'TRY' : currency)
+                : '—',
+            valueStyle: AppText.heroAmount.copyWith(color: AppColors.success),
+            subtitle: saving > 0
+                ? tr('Önerileri uygularsan olası kazanç; gerçekleşmiş tasarruf değildir')
+                : tr('Aboneliklerinin hepsini yeterince kullanıyorsun.'),
+          ),
+        ],
       ),
       const SizedBox(height: 14),
       for (final r in recs) _recCard(r),
@@ -240,7 +250,7 @@ class _UsageSurveyScreenState extends State<UsageSurveyScreen> {
         'Öneriler son üç ayın cevaplarına göre hesaplanır: iki ay üst üste hiç kullanılmayan '
         'abonelik için iptal, kullanım başına maliyeti yüksek olan için daha ucuz paket, '
         'sık kullanılan aylık abonelik için yıllık plan önerilir.',
-        style: TextStyle(color: AppColors.muted, fontSize: 12),
+        style: TextStyle(color: AppColors.muted, fontSize: 14.5),
       ),
     ];
   }
@@ -282,14 +292,14 @@ class _UsageSurveyScreenState extends State<UsageSurveyScreen> {
                 if (r.yearlySaving != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'Yıllık tasarruf: ${r.yearlySaving!.toStringAsFixed(0)} ${r.displayCurrency}',
+                    '${tr('Yıllık tasarruf')}: ${formatMoney(r.yearlySaving!, r.displayCurrency, decimals: 0)}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
                 const SizedBox(height: 6),
                 Text(
                   'Son cevaplar: ${history.map((h) => '${h.month.substring(5)}/${h.month.substring(2, 4)} ${h.frequency.label.toLowerCase()}').join(' · ')}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 14.5),
                 ),
               ],
             ),

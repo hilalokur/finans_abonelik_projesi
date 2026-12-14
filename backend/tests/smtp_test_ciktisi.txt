@@ -1,0 +1,32 @@
+1) SMTP_GUVENLIK değerlerinin yorumu
+OK   port=465 SMTP_GUVENLIK='ssl' -> ssl  [ssl]
+OK   port=465 SMTP_GUVENLIK='SSL ' -> ssl  [ssl]
+OK   port=465 SMTP_GUVENLIK='starttls' -> ssl  [ssl]
+OK   port=465 SMTP_GUVENLIK=None -> ssl  [ssl]
+OK   port=587 SMTP_GUVENLIK='starttls' -> starttls  [starttls]
+OK   port=587 SMTP_GUVENLIK='STARTTLS ' -> starttls  [starttls]
+OK   port=587 SMTP_GUVENLIK='tls' -> starttls  [starttls]
+OK   port=587 SMTP_GUVENLIK='"tls"' -> starttls  [starttls]
+OK   port=587 SMTP_GUVENLIK='yok' -> starttls  [starttls]
+OK   port=587 SMTP_GUVENLIK=None -> starttls  [starttls]
+OK   port=587 SMTP_GUVENLIK='ssl' -> ssl  [ssl]
+SMTP_GUVENLIK='bilinmeyen' tanınmadı; port 587 için varsayılan kullanılıyor.
+SMTP_GUVENLIK='bilinmeyen' tanınmadı; port 587 için varsayılan kullanılıyor.
+OK   port=587 SMTP_GUVENLIK='bilinmeyen' -> starttls  [starttls]
+OK   port=25 SMTP_GUVENLIK='yok' -> duz  [duz]
+OK   port=2525 SMTP_GUVENLIK='none' -> duz  [duz]
+2) SMTP_PASS .env dosyasından yükleniyor mu (şifre yazdırılmaz)
+OK   SMTP_PASS yüklendi, tırnak ve boşluk temizlendi (16 karakter)
+OK   yapilandirildi() == True
+3) Gmail benzeri sunucu, SMTP_GUVENLIK=tls (eski kodda 'SMTP AUTH extension not supported')
+OK   kod gönderildi
+OK   sıra EHLO -> STARTTLS -> EHLO -> AUTH  [EHLO -> STARTTLS -> EHLO -> AUTH]
+OK   ileti sunucuya ulaştı ve kodu içeriyor
+4) Şifrelemesiz giriş zorlanırsa (SMTP_GUVENLIK=yok, 587 dışı port): anlaşılır hata, sahte başarı yok
+SMTP 127.0.0.1:33189/duz giriş desteklemiyor: SMTP AUTH extension not supported by server (127.0.0.1:33189/duz)
+OK   hata verildi (503) ve STARTTLS/SSL önerildi  [E-posta sunucusu bu bağlantı türünde girişe izin vermiyor. Sunucu ayarlarında SMTP_GUVENLIK=starttls (port 587) ya da SMTP_GUVENLIK=ssl (port 465) olmalı.]
+5) Yanlış uygulama şifresi
+SMTP giriş hatası: (535, b'5.7.8 Username and Password not accepted')
+OK   giriş hatası 503  [E-posta sunucusu giriş bilgilerini kabul etmedi (SMTP kullanıcı adı veya uygulama şifresi hatalı). Lütfen uygulama yöneticisine bildir.]
+
+SONUÇ: tüm kontroller geçti

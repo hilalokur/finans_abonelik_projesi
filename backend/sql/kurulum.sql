@@ -56,3 +56,5 @@ CREATE TABLE dbo.SifreSifirlama (
 );
 GO
 
+-- E-posta doğrulama alanları için: eposta_dogrulama.sql dosyasını çalıştırın
+-- (backend ilk bağlantıda bunu otomatik de uygular).

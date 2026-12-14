@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/format.dart';
+
 /// Python (FastAPI) AI servisiyle konuşur: OCR, yinelenen ödeme tespiti, tahmin.
 ///
 /// Sunucu adresi:
@@ -147,11 +149,37 @@ class AiTransaction {
     this.card,
     this.source,
     this.statementPeriod,
+    this.displayName,
+    this.tryAmount,
+    this.rate,
+    this.bankTryAmount,
+    this.isSubscription = false,
   });
   final DateTime? date;
   final String merchant, merchantRaw, currency;
+
+  /// Orijinal tutar (işlemin kendi para biriminde).
   final double? amount;
   final bool knownSubscription;
+
+  /// Ekranda gösterilecek ad: yalnız "APPLE.COM/BILL" yazan satır iCloud değil
+  /// "Apple Servisleri" olarak gösterilir.
+  final String? displayName;
+
+  /// TCMB kuruyla TL karşılığı. Kur bulunamadıysa null (yanlış TL gösterilmez).
+  final double? tryAmount;
+
+  /// Çevirmede kullanılan kur (1 birim = ? TL); TL işlemde 1.
+  final double? rate;
+
+  /// Bankanın aynı satırda yazdığı TL karşılığı (ör. "2,99 USD 102,45 TL").
+  final double? bankTryAmount;
+
+  /// Bu işlem tespit edilen bir aboneliğe ait mi (sunucu hesaplar).
+  final bool isSubscription;
+
+  String get name => (displayName == null || displayName!.isEmpty) ? merchant : displayName!;
+  bool get isForeign => currency != 'TRY' && currency != 'TL';
 
   /// Ekstrenin kartı (ör. 'Garanti BBVA •••• 4821'); bulunamadıysa null.
   final String? card;
@@ -177,6 +205,11 @@ class AiTransaction {
     card: j['card'] as String?,
     source: j['kaynak'] as String?,
     statementPeriod: j['donem'] as String?,
+    displayName: j['gorunen_ad'] as String?,
+    tryAmount: _num(j['tl_karsilik']),
+    rate: _num(j['kur']),
+    bankTryAmount: _num(j['bank_try_amount']),
+    isSubscription: (j['abonelik_mi'] ?? j['known_subscription'] ?? false) as bool,
   );
 }
 
@@ -233,7 +266,18 @@ class AiSubscriptionCandidate {
     this.singlePayment = false,
     this.newSubscription = false,
     this.card,
+    this.lastAmountTry,
+    this.rate,
+    this.rateDate,
   });
+
+  /// Son tutarın TCMB kuruyla TL karşılığı (kur yoksa null).
+  final double? lastAmountTry;
+
+  /// Kullanılan kur (1 birim = ? TL) ve kurun tarihi (dövizli abonelikte).
+  final double? rate;
+  final DateTime? rateDate;
+  bool get isForeign => currency != 'TRY' && currency != 'TL';
 
   /// Ödemenin yapıldığı kart, ör. "Garanti BBVA •••• 1234" (bulunamadıysa null).
   final String? card;
@@ -277,6 +321,9 @@ class AiSubscriptionCandidate {
         singlePayment: (j['single_payment'] ?? false) as bool,
         newSubscription: (j['new_subscription'] ?? false) as bool,
         card: j['card'] as String?,
+        lastAmountTry: _num(j['last_amount_tl']),
+        rate: _num(j['kur']),
+        rateDate: _date(j['kur_tarihi']),
       );
 
   static String? _priceChange(Object? v) {
@@ -284,7 +331,7 @@ class AiSubscriptionCandidate {
     final o = _num(v['old']), n = _num(v['new']), pct = _num(v['pct']);
     if (o == null || n == null) return null;
     final sign = (pct ?? 0) >= 0 ? '+' : '-';
-    return '${o.toStringAsFixed(2)} → ${n.toStringAsFixed(2)}'
+    return '${formatNumber(o, decimals: 2)} → ${formatNumber(n, decimals: 2)}'
         '${pct == null ? '' : ' ($sign%${pct.abs().toStringAsFixed(0)})'}';
   }
 }
@@ -339,6 +386,97 @@ class AiForecast {
   }
 }
 
+/// Ekstre sonuç ekranının özet kartları (sunucu hesaplar). Tutarlar TL; dövizli
+/// işlemler TCMB kuruyla çevrilmiştir. Kuru bulunamayan para birimleri TL
+/// toplamına katılmaz, [unconverted] içinde kendi para biriminde listelenir.
+class AiStatementSummary {
+  const AiStatementSummary({
+    required this.totalTry,
+    required this.statementCount,
+    required this.transactionCount,
+    required this.subscriptionCount,
+    required this.subscriptionTotalTry,
+    required this.otherTotalTry,
+    required this.unconverted,
+    required this.byCurrency,
+    required this.duplicatesRemoved,
+    this.rateSource,
+    this.rateDate,
+    this.rates = const {},
+  });
+  final double totalTry, subscriptionTotalTry, otherTotalTry;
+  final int statementCount, transactionCount, subscriptionCount, duplicatesRemoved;
+  final Map<String, double> unconverted, byCurrency, rates;
+  final String? rateSource;
+  final DateTime? rateDate;
+
+  static Map<String, double> _map(Object? v) => {
+    if (v is Map)
+      for (final e in v.entries)
+        if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+  };
+
+  static AiStatementSummary? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final kur = v['kur'] is Map ? v['kur'] as Map : const {};
+    return AiStatementSummary(
+      totalTry: _num(v['toplam_harcama_tl']) ?? 0,
+      statementCount: (v['ekstre_sayisi'] as num?)?.toInt() ?? 0,
+      transactionCount: (v['islem_sayisi'] as num?)?.toInt() ?? 0,
+      subscriptionCount: (v['abonelik_sayisi'] as num?)?.toInt() ?? 0,
+      subscriptionTotalTry: _num(v['abonelik_toplami_tl']) ?? 0,
+      otherTotalTry: _num(v['diger_toplam_tl']) ?? 0,
+      unconverted: _map(v['cevrilemeyen']),
+      byCurrency: _map(v['para_birimi_toplamlari']),
+      duplicatesRemoved: (v['mukerrer_atilan'] as num?)?.toInt() ?? 0,
+      rateSource: kur['kaynak']?.toString(),
+      rateDate: _date(kur['tarih']?.toString()),
+      rates: {
+        for (final c in const ['USD', 'EUR', 'GBP'])
+          if (kur[c] is num) c: (kur[c] as num).toDouble(),
+      },
+    );
+  }
+}
+
+/// Yüklenen bir dosyanın sonucu: okundu / işlem yok / okunamadı / aynı dosya.
+class AiFileResult {
+  const AiFileResult({
+    required this.name,
+    required this.status,
+    required this.transactionCount,
+    this.message,
+    this.method,
+    this.card,
+    this.period,
+    this.foreignCount = 0,
+    this.uploadedAt,
+  });
+  final String name, status;
+  final int transactionCount, foreignCount;
+  final String? message, method, card, period;
+  final DateTime? uploadedAt;
+
+  bool get ok => status == 'okundu';
+
+  factory AiFileResult.fromJson(Map j) => AiFileResult(
+    name: (j['dosya'] ?? 'dosya').toString(),
+    // eski backend 'durum' göndermez: hata varsa okunamadı, işlem yoksa işlem yok say
+    status: (j['durum'] ??
+            (j['hata'] != null
+                ? 'okunamadi'
+                : ((j['islem_sayisi'] ?? 0) == 0 ? 'islem_yok' : 'okundu')))
+        .toString(),
+    transactionCount: (j['islem_sayisi'] as num?)?.toInt() ?? 0,
+    foreignCount: (j['doviz_islem_sayisi'] as num?)?.toInt() ?? 0,
+    message: (j['hata'] ?? j['uyari'])?.toString(),
+    method: j['yontem']?.toString(),
+    card: j['kart']?.toString(),
+    period: j['donem']?.toString(),
+    uploadedAt: _date(j['yuklenme']?.toString()),
+  );
+}
+
 class AiStatementAnalysis {
   const AiStatementAnalysis({
     this.raw = const {},
@@ -366,6 +504,15 @@ class AiStatementAnalysis {
   List<String> get cards => [
     for (final c in (raw['kartlar'] ?? const []) as List)
       if (c is String) c,
+  ];
+
+  /// Özet kartları (eski backend göndermezse null).
+  AiStatementSummary? get summary => AiStatementSummary.fromJson(raw['ozet']);
+
+  /// Bu cihazda yüklenen tüm dosyaların sonuçları (en yeni en sonda).
+  List<AiFileResult> get files => [
+    for (final f in (raw['dosyalar'] ?? raw['gorseller'] ?? const []) as List)
+      if (f is Map) AiFileResult.fromJson(f),
   ];
 
   List<Map<String, dynamic>> get rawTransactions => [

@@ -52,33 +52,83 @@ class NotificationsScreen extends StatelessWidget {
       ),
       body: AppBackground(
         child: SafeArea(
-          child: AnimatedBuilder(
+          child: StatefulBuilder(
+            builder: (context, setFilter) => AnimatedBuilder(
             animation: notifications,
             builder: (context, _) {
-              final items = notifications.notifications;
-              if (items.isEmpty) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(28),
-                    child: AppEmptyState(
-                      icon: Icons.notifications_off_outlined,
-                      title: 'Şimdilik bildirim yok',
-                      message:
-                          'Yeni abonelik ve ödeme hatırlatmaları burada görünecek.',
+              final all = notifications.notifications;
+              final items = [
+                for (final n in all)
+                  if (_category == 'all' || _categoryOf(n.type) == _category) n,
+              ];
+              final unread = all.where((n) => !n.isRead).length;
+              final filters = Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (unread > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: AppStatusChip(
+                          label: '$unread ${tr('okunmamış bildirim')}',
+                          color: AppColors.primary,
+                          background: AppColors.surfaceAlt,
+                          icon: Icons.mark_email_unread_outlined,
+                        ),
+                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final c in _categories.entries)
+                          ChoiceChip(
+                            label: Text(c.value),
+                            selected: _category == c.key,
+                            showCheckmark: false,
+                            selectedColor: AppColors.primary,
+                            labelStyle: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: _category == c.key
+                                  ? AppColors.onPrimary
+                                  : AppColors.text,
+                            ),
+                            onSelected: (_) =>
+                                setFilter(() => _category = c.key),
+                          ),
+                      ],
                     ),
-                  ),
+                  ],
+                ),
+              );
+              if (items.isEmpty) {
+                return ListView(
+                  children: [
+                    filters,
+                    const Padding(
+                      padding: EdgeInsets.all(28),
+                      child: AppEmptyState(
+                        icon: Icons.notifications_off_outlined,
+                        title: 'Şimdilik bildirim yok',
+                        message:
+                            'Yeni abonelik ve ödeme hatırlatmaları burada görünecek.',
+                      ),
+                    ),
+                  ],
                 );
               }
               return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-                itemCount: items.length,
+                padding: const EdgeInsets.fromLTRB(0, 0, 0, 28),
+                itemCount: items.length + 1,
                 itemBuilder: (context, index) {
-                  final item = items[index];
+                  if (index == 0) return filters;
+                  final item = items[index - 1];
                   final model = item.subscriptionId == null
                       ? null
                       : _findSubscription(item.subscriptionId!);
                   return AppCard(
-                    margin: const EdgeInsets.only(bottom: 12),
+                    margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     padding: EdgeInsets.zero,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(22),
@@ -130,7 +180,7 @@ class NotificationsScreen extends StatelessWidget {
                                     item.message,
                                     style: const TextStyle(
                                       color: AppColors.muted,
-                                      fontSize: 13,
+                                      fontSize: 15,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -138,7 +188,7 @@ class NotificationsScreen extends StatelessWidget {
                                     _dateTime(item.createdAt),
                                     style: TextStyle(
                                       color: AppColors.primaryLight,
-                                      fontSize: 11,
+                                      fontSize: 14,
                                     ),
                                   ),
                                 ],
@@ -161,10 +211,31 @@ class NotificationsScreen extends StatelessWidget {
               );
             },
           ),
+          ),
         ),
       ),
     );
   }
+
+  /// Seçili kategori (ekran açıkken korunur).
+  static String _category = 'all';
+
+  static const _categories = <String, String>{
+    'all': 'Tümü',
+    'payment': 'Yaklaşan ödemeler',
+    'price': 'Fiyat artışları',
+    'saving': 'Tasarruf önerileri',
+    'system': 'Sistem bildirimleri',
+  };
+
+  static String _categoryOf(AppNotificationType type) => switch (type) {
+    AppNotificationType.renewal ||
+    AppNotificationType.trial ||
+    AppNotificationType.paymentCompleted => 'payment',
+    AppNotificationType.priceChange => 'price',
+    AppNotificationType.usageSurvey || AppNotificationType.budget => 'saving',
+    AppNotificationType.subscriptionAdded => 'system',
+  };
 
   SubscriptionModel? _findSubscription(String id) {
     for (final item in SubscriptionService.instance.subscriptions) {

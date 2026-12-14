@@ -8,6 +8,7 @@ import 'app_preferences.dart';
 import 'backend_api.dart';
 import 'currency_service.dart';
 import 'subscription_service.dart';
+import '../utils/format.dart';
 
 /// "Bu ay ne sıklıkla kullandın?" sorusunun cevapları.
 enum UsageFrequency { never, monthly1to3, weekly1to2, weekly3to5, daily }
@@ -270,7 +271,7 @@ class UsageSurveyService extends ChangeNotifier {
         type = RecommendationType.downgrade;
         priority = 2;
         reason =
-            'Kullanım başına yaklaşık ${costPerUse.toStringAsFixed(0)} $currency ödüyorsun. '
+            'Kullanım başına yaklaşık ${formatMoney(costPerUse, currency, decimals: 0)} ödüyorsun. '
             'Daha ucuz bir paket ya da paylaşımlı plan işini görebilir.';
       } else if (r2 != null &&
           r2.frequency.usesPerMonth >= 6 &&

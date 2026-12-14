@@ -15,6 +15,13 @@ class BackendException implements Exception {
   String toString() => message;
 }
 
+/// Giriş denendi ama e-posta adresi henüz doğrulanmamış.
+class EmailNotVerifiedException extends BackendException {
+  EmailNotVerifiedException(this.email, String message)
+    : super(message, statusCode: 403);
+  final String email;
+}
+
 /// Python (FastAPI) sunucusundaki /hesap uç noktaları: SQL Server'daki
 /// kullanıcı, abonelik ve kullanım anketi verileri.
 class BackendApi {
@@ -53,10 +60,15 @@ class BackendApi {
     if (_token != null) 'Authorization': 'Bearer $_token',
   };
 
+  /// E-posta gönderen istekler (kayıt, kod, şifre sıfırlama) için daha uzun süre:
+  /// sunucu SMTP'ye bağlanıp 465/587 arasında yedek deneme yapabilir.
+  static const _emailTimeout = Duration(seconds: 60);
+
   Future<dynamic> _send(
     String method,
     String path, {
     Object? body,
+    Duration? timeout,
   }) async {
     final uri = Uri.parse('$_base$path');
     final encoded = body == null ? null : jsonEncode(body);
@@ -69,10 +81,14 @@ class BackendApi {
         'DELETE' => http.delete(uri, headers: _headers),
         _ => throw ArgumentError(method),
       };
-      res = await request.timeout(_timeout);
+      res = await request.timeout(timeout ?? _timeout);
     } on TimeoutException {
       throw BackendException(
-        'Sunucu yanıt vermedi. Backend (uvicorn) çalışıyor mu?',
+        timeout == _emailTimeout
+            ? 'E-posta gönderimi çok uzun sürdü. Kod yine de gelmiş olabilir: '
+                  'gelen kutunu (ve spam klasörünü) kontrol et.'
+            : 'Sunucu yanıt vermedi. Backend (uvicorn) çalışıyor mu?',
+        statusCode: 408,
       );
     } catch (_) {
       throw BackendException(
@@ -93,26 +109,59 @@ class BackendApi {
 
   // ---- Hesap ----------------------------------------------------------------
 
+  /// Kayıt: hesap doğrulanmamış olarak açılır, e-postaya 6 haneli kod gider.
+  /// Oturum anahtarı verilmez. Dönüş: {eposta, gonderim, gecerlilikSaniye, tekrarSaniye}.
   Future<Map<String, dynamic>> register(
     String fullName,
     String email,
     String password,
-  ) async {
-    final data = await _send(
+  ) async => Map<String, dynamic>.from(
+    await _send(
       'POST',
       '/kayit',
       body: {'adSoyad': fullName, 'eposta': email, 'sifre': password},
+      timeout: _emailTimeout,
+    ) as Map,
+  );
+
+  /// Doğrulanmamış hesap için yeni kod ister (sunucu en erken 60 sn'de bir izin verir).
+  Future<Map<String, dynamic>> resendVerificationCode(String email) async =>
+      Map<String, dynamic>.from(
+        await _send(
+              'POST',
+              '/dogrulama/gonder',
+              body: {'eposta': email},
+              timeout: _emailTimeout,
+            )
+            as Map,
+      );
+
+  /// Kod doğruysa hesap etkinleşir ve oturum açılır.
+  Future<Map<String, dynamic>> verifyEmail(String email, String code) async {
+    final data = await _send(
+      'POST',
+      '/dogrulama/onayla',
+      body: {'eposta': email, 'kod': code},
     );
     await _setToken(data['token'] as String);
     return Map<String, dynamic>.from(data['kullanici'] as Map);
   }
 
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final data = await _send(
-      'POST',
-      '/giris',
-      body: {'eposta': email, 'sifre': password},
-    );
+    dynamic data;
+    try {
+      data = await _send(
+        'POST',
+        '/giris',
+        body: {'eposta': email, 'sifre': password},
+      );
+    } on BackendException catch (e) {
+      // 403: şifre doğru ama e-posta henüz doğrulanmamış.
+      if (e.statusCode == 403) {
+        throw EmailNotVerifiedException(email, e.message);
+      }
+      rethrow;
+    }
     await _setToken(data['token'] as String);
     return Map<String, dynamic>.from(data['kullanici'] as Map);
   }
@@ -137,6 +186,24 @@ class BackendApi {
     return Map<String, dynamic>.from(data['kullanici'] as Map);
   }
 
+  /// Giriş yapmış kullanıcı: e-posta değişikliği için YENİ adrese kod ister.
+  Future<Map<String, dynamic>> requestEmailChange(String newEmail, String password) async =>
+      Map<String, dynamic>.from(
+        await _send(
+              'POST',
+              '/eposta-degistir/iste',
+              body: {'yeniEposta': newEmail, 'sifre': password},
+              timeout: _emailTimeout,
+            )
+            as Map,
+      );
+
+  /// Kod doğruysa e-posta değişir; dönen kullanıcı bilgisi yeni adresi içerir.
+  Future<Map<String, dynamic>> confirmEmailChange(String code) async {
+    final data = await _send('POST', '/eposta-degistir/onayla', body: {'kod': code});
+    return Map<String, dynamic>.from(data['kullanici'] as Map);
+  }
+
   /// Şifre sıfırlama kodu ister. Dönüş: 'eposta' (e-postaya gönderildi) ya da
   /// 'konsol' (sunucuda e-posta ayarlı değil; kod backend penceresinde).
   Future<String> requestPasswordReset(String email) async {
@@ -144,6 +211,7 @@ class BackendApi {
       'POST',
       '/sifre-sifirla/iste',
       body: {'eposta': email},
+      timeout: _emailTimeout,
     );
     return (data['gonderim'] ?? 'eposta') as String;
   }

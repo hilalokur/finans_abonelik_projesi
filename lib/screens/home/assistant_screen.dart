@@ -89,11 +89,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
         : AssistantService.defaultSuggestions;
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.smart_toy_outlined),
-            SizedBox(width: 8),
-            Text('Abonelik Asistanı'),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                gradient: AppColors.heroGradient,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.smart_toy_outlined,
+                color: AppColors.onPrimary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Flexible(child: Text('Finans Asistanı')),
           ],
         ),
       ),
@@ -109,24 +120,44 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   itemBuilder: (context, i) => _bubble(_messages[i]),
                 ),
               ),
-              SizedBox(
-                height: 44,
-                child: ListView(
+              Container(
+                width: double.infinity,
+                color: AppColors.surface,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final s in chips)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ActionChip(
-                          label: Text(s),
-                          onPressed: () => _ask(s),
+                  child: Row(
+                    children: [
+                      for (final s in chips)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ActionChip(
+                            avatar: const Icon(
+                              Icons.help_outline_rounded,
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                            label: Text(
+                              s,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.text,
+                              ),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 10,
+                            ),
+                            onPressed: () => _ask(s),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              Padding(
+              Container(
+                color: AppColors.surface,
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
                 child: Row(
                   children: [
@@ -135,15 +166,26 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         controller: _input,
                         textInputAction: TextInputAction.send,
                         onSubmitted: _ask,
+                        style: const TextStyle(fontSize: 17),
+                        minLines: 1,
+                        maxLines: 4,
                         decoration: InputDecoration(
                           hintText: tr('Bir soru yaz… (ör. Netflix ne kadar?)'),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     IconButton.filled(
+                      tooltip: tr('Gönder'),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(56, 56),
+                        backgroundColor: AppColors.primary,
+                      ),
                       onPressed: () => _ask(_input.text),
-                      icon: const Icon(Icons.send_rounded),
+                      icon: const Icon(
+                        Icons.send_rounded,
+                        color: AppColors.onPrimary,
+                      ),
                     ),
                   ],
                 ),
@@ -155,41 +197,101 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
   }
 
+  /// Para tutarlarını (ör. "1.468,77 TL", "TRY 99.99") kalın göstermek için.
+  static final _moneyPattern = RegExp(
+    r'(?:(?:TL|TRY|USD|EUR|GBP)\s?-?\d[\d.,]*\d)|(?:-?\d[\d.,]*\s?(?:TL|TRY|USD|EUR|GBP))',
+  );
+
+  List<TextSpan> _spans(String text, Color color) {
+    final spans = <TextSpan>[];
+    var last = 0;
+    for (final match in _moneyPattern.allMatches(text)) {
+      if (match.start > last) {
+        spans.add(TextSpan(text: text.substring(last, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(0),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      );
+      last = match.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    return spans;
+  }
+
   Widget _bubble(_Message m) {
     final action = m.reply?.action;
+    final fg = m.fromUser ? AppColors.onPrimary : AppColors.text;
     return Align(
       alignment: m.fromUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.8,
-        ),
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: m.fromUser ? AppColors.primary : AppColors.surfaceSolid,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(m.fromUser ? 18 : 4),
-            bottomRight: Radius.circular(m.fromUser ? 4 : 18),
-          ),
-          border: m.fromUser
-              ? null
-              : Border.all(color: AppColors.surfaceAlt),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(m.text, style: const TextStyle(height: 1.35)),
-            if (action != null) ...[
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () => _runAction(action),
-                child: Text(_actionLabel(action)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!m.fromUser) ...[
+            Container(
+              width: 36,
+              height: 36,
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceAlt,
+                shape: BoxShape.circle,
               ),
-            ],
+              child: const Icon(
+                Icons.smart_toy_outlined,
+                size: 20,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 8),
           ],
-        ),
+          Flexible(
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width > 900
+                    ? 640
+                    : MediaQuery.of(context).size.width * 0.78,
+              ),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: m.fromUser ? AppColors.primary : AppColors.surfaceSolid,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(m.fromUser ? 18 : 4),
+                  bottomRight: Radius.circular(m.fromUser ? 4 : 18),
+                ),
+                border: m.fromUser ? null : Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    label: tr(m.text),
+                    excludeSemantics: true,
+                    child: RichText(
+                      textScaler: MediaQuery.textScalerOf(context),
+                      text: TextSpan(
+                        style: TextStyle(fontSize: 17, height: 1.4, color: fg),
+                        children: _spans(tr(m.text), fg),
+                      ),
+                    ),
+                  ),
+                  if (action != null) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: () => _runAction(action),
+                      child: Text(_actionLabel(action)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
